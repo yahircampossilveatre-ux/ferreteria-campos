@@ -10,12 +10,14 @@ let categoriasLista = [];
 let carrito = [];
 let editando = null;
 let grafica = null;
+let ultimoPedido = null;
 
 const $ = id => document.getElementById(id);
 
 const buscar = $("buscar");
 const categoria = $("categoria");
 const categoriaProducto = $("categoriaProducto");
+
 const productosContenedor = $("productos");
 const tablaInventario = $("tablaInventario");
 const formProducto = $("formProducto");
@@ -111,19 +113,22 @@ async function cargarCategorias() {
 }
 
 // =====================================
-// CARGAR PRODUCTOS DESDE SUPABASE
+// CARGAR PRODUCTOS
 // =====================================
 
 async function cargarProductos() {
+    if (!productosContenedor) return;
+
     productosContenedor.innerHTML =
         '<p class="mensaje-carga">Cargando productos...</p>';
 
     const { data, error } = await supabaseClient
         .from("productos")
-        .select("*");
+        .select("*")
+        .order("nombre");
 
     if (error) {
-        console.error("Error al consultar productos:", error);
+        console.error("Error al cargar productos:", error);
 
         productosContenedor.innerHTML = `
             <div class="sin-productos">
@@ -153,7 +158,7 @@ async function cargarProductos() {
 }
 
 // =====================================
-// MOSTRAR PRODUCTOS EN EL CATÁLOGO
+// MOSTRAR PRODUCTOS
 // =====================================
 
 function mostrarProductos() {
@@ -188,10 +193,7 @@ function mostrarProductos() {
         productosContenedor.innerHTML = `
             <div class="sin-productos">
                 <h3>No encontramos productos</h3>
-                <p>
-                    No hay productos registrados o no coinciden
-                    con tu búsqueda.
-                </p>
+                <p>Intenta cambiar tu búsqueda o categoría.</p>
             </div>
         `;
         return;
@@ -247,9 +249,7 @@ function mostrarInventario() {
     if (!productos.length) {
         tablaInventario.innerHTML = `
             <tr>
-                <td colspan="4">
-                    No hay productos registrados.
-                </td>
+                <td colspan="4">No hay productos registrados.</td>
             </tr>
         `;
         return;
@@ -339,14 +339,17 @@ if (formProducto) {
         };
 
         const boton = $("btnGuardar");
+        const estabaEditando = editando !== null;
 
-        boton.disabled = true;
-        boton.textContent = "Guardando...";
+        if (boton) {
+            boton.disabled = true;
+            boton.textContent = "Guardando...";
+        }
 
         try {
             let resultado;
 
-            if (editando !== null) {
+            if (estabaEditando) {
                 resultado = await supabaseClient
                     .from("productos")
                     .update(registro)
@@ -380,10 +383,10 @@ if (formProducto) {
             );
 
         } finally {
-            boton.disabled = false;
-            boton.textContent = editando !== null
-                ? "Actualizar producto"
-                : "Guardar producto";
+            if (boton) {
+                boton.disabled = false;
+                boton.textContent = "Guardar producto";
+            }
         }
     });
 }
@@ -401,16 +404,30 @@ function editarProducto(id) {
 
     editando = producto.id;
 
-    productoId.value = producto.id;
+    if (productoId) productoId.value = producto.id;
+
     nombreProducto.value = producto.nombre;
     precioProducto.value = producto.precio;
-    categoriaProducto.value = producto.categoria_id || "";
 
-    $("tituloFormulario").textContent = "Modificar producto";
-    $("btnGuardar").textContent = "Actualizar producto";
-    $("btnCancelar").style.display = "inline-block";
+    if (categoriaProducto) {
+        categoriaProducto.value = producto.categoria_id || "";
+    }
 
-    $("administracion").scrollIntoView();
+    if ($("tituloFormulario")) {
+        $("tituloFormulario").textContent = "Modificar producto";
+    }
+
+    if ($("btnGuardar")) {
+        $("btnGuardar").textContent = "Actualizar producto";
+    }
+
+    if ($("btnCancelar")) {
+        $("btnCancelar").style.display = "inline-block";
+    }
+
+    if ($("administracion")) {
+        $("administracion").scrollIntoView();
+    }
 }
 
 function cancelarEdicion() {
@@ -420,9 +437,17 @@ function cancelarEdicion() {
 
     if (formProducto) formProducto.reset();
 
-    $("tituloFormulario").textContent = "Registrar producto";
-    $("btnGuardar").textContent = "Guardar producto";
-    $("btnCancelar").style.display = "none";
+    if ($("tituloFormulario")) {
+        $("tituloFormulario").textContent = "Registrar producto";
+    }
+
+    if ($("btnGuardar")) {
+        $("btnGuardar").textContent = "Guardar producto";
+    }
+
+    if ($("btnCancelar")) {
+        $("btnCancelar").style.display = "none";
+    }
 }
 
 window.cancelarEdicion = cancelarEdicion;
@@ -450,14 +475,13 @@ async function eliminarProducto(id) {
     );
 
     mostrarCarrito();
-
     await cargarProductos();
 
     alert("Producto eliminado correctamente.");
 }
 
 // =====================================
-// AGREGAR AL CARRITO
+// CARRITO: AGREGAR PRODUCTO
 // =====================================
 
 function agregarCarrito(id) {
@@ -508,7 +532,7 @@ function cambiarCantidad(id, cambio) {
 }
 
 // =====================================
-// QUITAR PRODUCTO DEL CARRITO
+// QUITAR PRODUCTO
 // =====================================
 
 function quitarProducto(id) {
@@ -538,23 +562,28 @@ function mostrarCarrito() {
         0
     );
 
-    $("cantidadCarrito").textContent = cantidadTotal;
+    if ($("cantidadCarrito")) {
+        $("cantidadCarrito").textContent = cantidadTotal;
+    }
 
-    $("cantidadCarritoDetalle").textContent =
-        `${cantidadTotal} producto(s)`;
+    if ($("cantidadCarritoDetalle")) {
+        $("cantidadCarritoDetalle").textContent =
+            `${cantidadTotal} producto(s)`;
+    }
 
-    $("subtotal").textContent = formatoPrecio(subtotal);
-    $("total").textContent = formatoPrecio(subtotal);
+    if ($("subtotal")) {
+        $("subtotal").textContent = formatoPrecio(subtotal);
+    }
+
+    if ($("total")) {
+        $("total").textContent = formatoPrecio(subtotal);
+    }
 
     if (!carrito.length) {
         lista.innerHTML = `
             <div class="carrito-vacio">
                 <h3>Tu carrito está vacío</h3>
-
-                <p>
-                    Agrega productos desde nuestro catálogo.
-                </p>
-
+                <p>Agrega productos desde nuestro catálogo.</p>
                 <a href="#catalogo" class="boton boton-verde">
                     Ver productos
                 </a>
@@ -567,21 +596,15 @@ function mostrarCarrito() {
         <div class="item-carrito">
 
             <div class="item-carrito-info">
-
                 <h4>${escapar(item.nombre)}</h4>
-
-                <p>
-                    $${formatoPrecio(item.precio)} MXN por unidad
-                </p>
-
+                <p>$${formatoPrecio(item.precio)} MXN por unidad</p>
             </div>
 
             <div class="cantidad-controles">
 
                 <button
                     type="button"
-                    data-restar="${escapar(item.id)}"
-                    aria-label="Disminuir cantidad">
+                    data-restar="${escapar(item.id)}">
                     −
                 </button>
 
@@ -589,8 +612,7 @@ function mostrarCarrito() {
 
                 <button
                     type="button"
-                    data-sumar="${escapar(item.id)}"
-                    aria-label="Aumentar cantidad">
+                    data-sumar="${escapar(item.id)}">
                     +
                 </button>
 
@@ -639,11 +661,233 @@ function vaciarCarrito() {
     if (!confirm("¿Deseas vaciar todo el carrito?")) return;
 
     carrito = [];
-
     mostrarCarrito();
 }
 
 window.vaciarCarrito = vaciarCarrito;
+
+// =====================================
+// GENERAR TICKET DE COMPRA
+// =====================================
+
+function imprimirTicket(ventana = null) {
+    if (!ultimoPedido) {
+        alert("Primero debes registrar una compra.");
+        return;
+    }
+
+    const pedido = ultimoPedido;
+
+    // Usar una ventana que se abrió durante el clic del usuario.
+    const ticket = ventana || window.open(
+        "",
+        "_blank",
+        "width=800,height=700"
+    );
+
+    if (!ticket) {
+        alert(
+            "El navegador bloqueó la ventana del ticket. " +
+            "Permite las ventanas emergentes e intenta nuevamente."
+        );
+        return;
+    }
+
+    const filas = pedido.productos.map(item => `
+        <tr>
+            <td>${escapar(item.nombre)}</td>
+            <td>${item.cantidad}</td>
+            <td>$${formatoPrecio(item.precio)}</td>
+            <td>$${formatoPrecio(item.importe)}</td>
+        </tr>
+    `).join("");
+
+    ticket.document.open();
+
+    ticket.document.write(`
+        <!DOCTYPE html>
+        <html lang="es">
+
+        <head>
+            <meta charset="UTF-8">
+
+            <meta name="viewport"
+                content="width=device-width, initial-scale=1.0">
+
+            <title>Ticket CASA CAMPOS</title>
+
+            <style>
+                * {
+                    box-sizing: border-box;
+                }
+
+                body {
+                    font-family: Arial, sans-serif;
+                    color: #222;
+                    max-width: 750px;
+                    margin: 30px auto;
+                    padding: 25px;
+                }
+
+                header {
+                    text-align: center;
+                    border-bottom: 2px solid #315d42;
+                    padding-bottom: 15px;
+                }
+
+                h1 {
+                    color: #315d42;
+                    margin-bottom: 5px;
+                    font-size: 30px;
+                }
+
+                h2 {
+                    margin-top: 25px;
+                    color: #315d42;
+                }
+
+                .datos {
+                    margin-top: 20px;
+                    line-height: 2;
+                }
+
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-top: 20px;
+                }
+
+                th, td {
+                    border-bottom: 1px solid #ddd;
+                    padding: 12px 8px;
+                    text-align: left;
+                }
+
+                th {
+                    background: #315d42;
+                    color: white;
+                }
+
+                .total {
+                    text-align: right;
+                    font-size: 22px;
+                    font-weight: bold;
+                    margin-top: 25px;
+                    color: #315d42;
+                }
+
+                footer {
+                    text-align: center;
+                    margin-top: 40px;
+                    border-top: 1px solid #ddd;
+                    padding-top: 20px;
+                }
+
+                .botones {
+                    display: flex;
+                    justify-content: center;
+                    gap: 10px;
+                    margin: 20px 0;
+                }
+
+                .botones button {
+                    padding: 10px 20px;
+                    border: none;
+                    border-radius: 5px;
+                    cursor: pointer;
+                }
+
+                @media print {
+                    body {
+                        margin: 0;
+                        padding: 15px;
+                    }
+
+                    .botones {
+                        display: none;
+                    }
+                }
+            </style>
+        </head>
+
+        <body>
+
+            <header>
+                <h1>CASA CAMPOS</h1>
+                <p>Ferretería y Materiales</p>
+                <h2>COMPROBANTE DE COMPRA</h2>
+            </header>
+
+            <section class="datos">
+
+                <strong>Folio:</strong>
+                ${escapar(pedido.folio)}
+                <br>
+
+                <strong>Fecha:</strong>
+                ${escapar(pedido.fecha)}
+                <br>
+
+                <strong>Cliente:</strong>
+                ${escapar(pedido.nombre)}
+                <br>
+
+                <strong>Dirección:</strong>
+                ${escapar(pedido.direccion)}
+                <br>
+
+                <strong>Teléfono:</strong>
+                ${escapar(pedido.telefono)}
+
+            </section>
+
+            <h2>Productos comprados</h2>
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Cantidad</th>
+                        <th>Precio</th>
+                        <th>Importe</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    ${filas}
+                </tbody>
+
+            </table>
+
+            <div class="total">
+                TOTAL: $${formatoPrecio(pedido.total)} MXN
+            </div>
+
+            <footer>
+                <h3>¡Gracias por tu compra!</h3>
+                <p>CASA CAMPOS - Ferretería y Materiales</p>
+            </footer>
+
+            <div class="botones">
+                <button onclick="window.print()">
+                    Imprimir ticket
+                </button>
+
+                <button onclick="window.close()">
+                    Cerrar
+                </button>
+            </div>
+
+        </body>
+        </html>
+    `);
+
+    ticket.document.close();
+}
+
+// Permite volver a imprimir el último pedido.
+window.imprimirTicket = imprimirTicket;
 
 // =====================================
 // REGISTRAR PEDIDO
@@ -662,20 +906,47 @@ if (formPedido) {
         const direccion = $("direccion").value.trim();
         const telefono = $("telefono").value.trim();
 
-        if (!/^[0-9]{10}$/.test(telefono)) {
-            alert("El teléfono debe contener exactamente 10 dígitos.");
+        if (!nombre || !direccion || !/^[0-9]{10}$/.test(telefono)) {
+            alert(
+                "Completa correctamente los datos del comprador. " +
+                "El teléfono debe contener 10 dígitos."
+            );
             return;
         }
 
-        const items = carrito.map(item => ({
+        // Copia de los productos antes de vaciar el carrito.
+        const productosComprados = carrito.map(item => ({
+            id: item.id,
+            nombre: item.nombre,
+            precio: Number(item.precio),
+            cantidad: Number(item.cantidad),
+            importe: Number(item.precio) * Number(item.cantidad)
+        }));
+
+        const total = productosComprados.reduce(
+            (suma, item) => suma + item.importe,
+            0
+        );
+
+        const items = productosComprados.map(item => ({
             id: item.id,
             cantidad: item.cantidad
         }));
 
         const boton = formPedido.querySelector('[type="submit"]');
 
-        boton.disabled = true;
-        boton.textContent = "Registrando pedido...";
+        // Abrir la ventana antes de esperar a Supabase,
+        // para evitar que el navegador bloquee la impresión.
+        const ventanaTicket = window.open(
+            "",
+            "_blank",
+            "width=800,height=700"
+        );
+
+        if (boton) {
+            boton.disabled = true;
+            boton.textContent = "Registrando pedido...";
+        }
 
         try {
             const { data, error } = await supabaseClient.rpc(
@@ -690,19 +961,32 @@ if (formPedido) {
 
             if (error) throw error;
 
-            alert(
-                "Pedido registrado correctamente.\n" +
-                "Respuesta: " + JSON.stringify(data)
-            );
+            // Guardar todos los datos para el ticket.
+            ultimoPedido = {
+                folio: data?.id || data?.pedido_id || Date.now(),
+                nombre,
+                direccion,
+                telefono,
+                productos: productosComprados,
+                total,
+                fecha: new Date().toLocaleString("es-MX")
+            };
 
-            formPedido.reset();
+            alert("¡Pedido registrado correctamente!");
 
             carrito = [];
-
             mostrarCarrito();
+            formPedido.reset();
+
+            // Imprimir el comprobante.
+            imprimirTicket(ventanaTicket);
 
         } catch (error) {
             console.error("Error al registrar pedido:", error);
+
+            if (ventanaTicket && !ventanaTicket.closed) {
+                ventanaTicket.close();
+            }
 
             alert(
                 "No se pudo registrar el pedido: " +
@@ -710,8 +994,10 @@ if (formPedido) {
             );
 
         } finally {
-            boton.disabled = false;
-            boton.textContent = "Confirmar pedido";
+            if (boton) {
+                boton.disabled = false;
+                boton.textContent = "Confirmar pedido";
+            }
         }
     });
 }
@@ -728,6 +1014,10 @@ function mostrarGrafica() {
 
     panelGraficas.hidden = false;
 
+    const canvas = $("graficaCategorias");
+
+    if (!canvas) return;
+
     const conteos = categoriasLista.map(cat => ({
         nombre: cat.nombre,
         cantidad: productos.filter(
@@ -739,7 +1029,7 @@ function mostrarGrafica() {
         grafica.destroy();
     }
 
-    grafica = new Chart($("graficaCategorias"), {
+    grafica = new Chart(canvas, {
         type: "bar",
 
         data: {
@@ -758,7 +1048,6 @@ function mostrarGrafica() {
             scales: {
                 y: {
                     beginAtZero: true,
-
                     ticks: {
                         precision: 0
                     }
@@ -812,7 +1101,9 @@ async function iniciar() {
         await cargarProductos();
         mostrarCarrito();
 
-        console.log("CASA CAMPOS: sistema iniciado correctamente.");
+        console.log(
+            "CASA CAMPOS: sistema iniciado correctamente."
+        );
 
     } catch (error) {
         console.error("Error al iniciar el sistema:", error);
@@ -821,7 +1112,12 @@ async function iniciar() {
             productosContenedor.innerHTML = `
                 <div class="sin-productos">
                     <h3>No se pudieron cargar los datos</h3>
-                    <p>${escapar(error.message || "Error de conexión con Supabase.")}</p>
+                    <p>
+                        ${escapar(
+                            error.message ||
+                            "Error de conexión con Supabase."
+                        )}
+                    </p>
                 </div>
             `;
         }
