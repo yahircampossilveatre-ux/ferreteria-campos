@@ -1,6 +1,10 @@
 
 import { supabaseClient } from "./conexion.js";
 
+// =====================================
+// VARIABLES
+// =====================================
+
 let productos = [];
 let categoriasLista = [];
 let carrito = [];
@@ -26,6 +30,10 @@ const panelGraficas = $("panelGraficas");
 const btnGraficas = $("btnGraficas");
 const btnImprimir = $("btnImprimir");
 
+// =====================================
+// FUNCIONES GENERALES
+// =====================================
+
 function escapar(valor = "") {
     return String(valor).replace(/[&<>"']/g, caracter => ({
         "&": "&amp;",
@@ -50,9 +58,17 @@ function mostrarMensaje(elemento, mensaje, error = false) {
     elemento.style.color = error ? "#b42318" : "#287a43";
 }
 
-// ==============================
-// CATEGORÍAS
-// ==============================
+function obtenerNombreCategoria(producto) {
+    const encontrada = categoriasLista.find(
+        cat => String(cat.id) === String(producto.categoria_id)
+    );
+
+    return encontrada?.nombre || "Ferretería";
+}
+
+// =====================================
+// CARGAR CATEGORÍAS
+// =====================================
 
 async function cargarCategorias() {
     const { data, error } = await supabaseClient
@@ -60,34 +76,43 @@ async function cargarCategorias() {
         .select("id, nombre")
         .order("nombre");
 
-    if (error) throw error;
+    if (error) {
+        console.error("Error al cargar categorías:", error);
+        throw error;
+    }
 
     categoriasLista = data || [];
 
-    categoria.innerHTML = `
-        <option value="">Todas las categorías</option>
-        ${categoriasLista.map(cat => `
-            <option value="${escapar(cat.id)}">
-                ${escapar(cat.nombre)}
-            </option>
-        `).join("")}
-    `;
+    if (categoria) {
+        categoria.innerHTML = `
+            <option value="">Todas las categorías</option>
+            ${categoriasLista.map(cat => `
+                <option value="${escapar(cat.id)}">
+                    ${escapar(cat.nombre)}
+                </option>
+            `).join("")}
+        `;
+    }
 
-    categoriaProducto.innerHTML = `
-        <option value="">Selecciona una categoría</option>
-        ${categoriasLista.map(cat => `
-            <option value="${escapar(cat.id)}">
-                ${escapar(cat.nombre)}
-            </option>
-        `).join("")}
-    `;
+    if (categoriaProducto) {
+        categoriaProducto.innerHTML = `
+            <option value="">Selecciona una categoría</option>
+            ${categoriasLista.map(cat => `
+                <option value="${escapar(cat.id)}">
+                    ${escapar(cat.nombre)}
+                </option>
+            `).join("")}
+        `;
+    }
 
-    $("totalCategorias").textContent = categoriasLista.length;
+    if ($("totalCategorias")) {
+        $("totalCategorias").textContent = categoriasLista.length;
+    }
 }
 
-// ==============================
-// CARGAR PRODUCTOS
-// ==============================
+// =====================================
+// CARGAR PRODUCTOS DESDE SUPABASE
+// =====================================
 
 async function cargarProductos() {
     productosContenedor.innerHTML =
@@ -95,35 +120,57 @@ async function cargarProductos() {
 
     const { data, error } = await supabaseClient
         .from("productos")
-        .select("id, nombre, precio, categoria_id, categorias(nombre)")
-        .order("nombre");
+        .select("*");
 
     if (error) {
-        console.error(error);
-        productosContenedor.innerHTML =
-            "<p>No se pudieron cargar los productos.</p>";
+        console.error("Error al consultar productos:", error);
+
+        productosContenedor.innerHTML = `
+            <div class="sin-productos">
+                <h3>Error al cargar productos</h3>
+                <p>${escapar(error.message)}</p>
+            </div>
+        `;
+
         throw error;
     }
 
-    productos = data || [];
+    productos = (data || []).map(producto => ({
+        ...producto,
+        categorias: {
+            nombre: obtenerNombreCategoria(producto)
+        }
+    }));
 
-    $("totalInventario").textContent = productos.length;
+    console.log("Productos cargados:", productos);
+
+    if ($("totalInventario")) {
+        $("totalInventario").textContent = productos.length;
+    }
 
     mostrarProductos();
     mostrarInventario();
 }
 
-// ==============================
-// MOSTRAR CATÁLOGO
-// ==============================
+// =====================================
+// MOSTRAR PRODUCTOS EN EL CATÁLOGO
+// =====================================
 
 function mostrarProductos() {
-    const texto = buscar.value.trim().toLowerCase();
-    const categoriaId = categoria.value;
+    if (!productosContenedor) return;
+
+    const texto = buscar
+        ? buscar.value.trim().toLowerCase()
+        : "";
+
+    const categoriaId = categoria
+        ? categoria.value
+        : "";
 
     const filtrados = productos.filter(producto => {
-        const coincideNombre =
-            producto.nombre.toLowerCase().includes(texto);
+        const nombre = String(producto.nombre || "").toLowerCase();
+
+        const coincideNombre = nombre.includes(texto);
 
         const coincideCategoria =
             !categoriaId ||
@@ -132,14 +179,19 @@ function mostrarProductos() {
         return coincideNombre && coincideCategoria;
     });
 
-    $("contadorProductos").textContent =
-        `${filtrados.length} producto(s) disponibles`;
+    if ($("contadorProductos")) {
+        $("contadorProductos").textContent =
+            `${filtrados.length} producto(s) disponibles`;
+    }
 
     if (!filtrados.length) {
         productosContenedor.innerHTML = `
             <div class="sin-productos">
                 <h3>No encontramos productos</h3>
-                <p>Intenta cambiar tu búsqueda o categoría.</p>
+                <p>
+                    No hay productos registrados o no coinciden
+                    con tu búsqueda.
+                </p>
             </div>
         `;
         return;
@@ -155,7 +207,7 @@ function mostrarProductos() {
             <div class="producto-info">
 
                 <span class="producto-categoria">
-                    ${escapar(producto.categorias?.nombre || "Ferretería")}
+                    ${escapar(obtenerNombreCategoria(producto))}
                 </span>
 
                 <h3>${escapar(producto.nombre)}</h3>
@@ -176,7 +228,8 @@ function mostrarProductos() {
         </article>
     `).join("");
 
-    productosContenedor.querySelectorAll("[data-agregar]")
+    productosContenedor
+        .querySelectorAll("[data-agregar]")
         .forEach(boton => {
             boton.addEventListener("click", () => {
                 agregarCarrito(boton.dataset.agregar);
@@ -184,15 +237,19 @@ function mostrarProductos() {
         });
 }
 
-// ==============================
-// INVENTARIO
-// ==============================
+// =====================================
+// MOSTRAR INVENTARIO
+// =====================================
 
 function mostrarInventario() {
+    if (!tablaInventario) return;
+
     if (!productos.length) {
         tablaInventario.innerHTML = `
             <tr>
-                <td colspan="4">No hay productos registrados.</td>
+                <td colspan="4">
+                    No hay productos registrados.
+                </td>
             </tr>
         `;
         return;
@@ -200,15 +257,19 @@ function mostrarInventario() {
 
     tablaInventario.innerHTML = productos.map(producto => `
         <tr>
+
             <td>${escapar(producto.nombre)}</td>
 
             <td>
-                ${escapar(producto.categorias?.nombre || "Sin categoría")}
+                ${escapar(obtenerNombreCategoria(producto))}
             </td>
 
-            <td>$${formatoPrecio(producto.precio)} MXN</td>
+            <td>
+                $${formatoPrecio(producto.precio)} MXN
+            </td>
 
             <td>
+
                 <button
                     type="button"
                     class="boton-tabla"
@@ -222,18 +283,22 @@ function mostrarInventario() {
                     data-eliminar="${escapar(producto.id)}">
                     Eliminar
                 </button>
+
             </td>
+
         </tr>
     `).join("");
 
-    tablaInventario.querySelectorAll("[data-editar]")
+    tablaInventario
+        .querySelectorAll("[data-editar]")
         .forEach(boton => {
             boton.addEventListener("click", () => {
                 editarProducto(boton.dataset.editar);
             });
         });
 
-    tablaInventario.querySelectorAll("[data-eliminar]")
+    tablaInventario
+        .querySelectorAll("[data-eliminar]")
         .forEach(boton => {
             boton.addEventListener("click", () => {
                 eliminarProducto(boton.dataset.eliminar);
@@ -241,80 +306,91 @@ function mostrarInventario() {
         });
 }
 
-// ==============================
+// =====================================
 // GUARDAR PRODUCTO
-// ==============================
+// =====================================
 
-formProducto.addEventListener("submit", async evento => {
-    evento.preventDefault();
+if (formProducto) {
+    formProducto.addEventListener("submit", async evento => {
+        evento.preventDefault();
 
-    const nombre = nombreProducto.value.trim();
-    const precio = Number(precioProducto.value);
-    const categoriaId = categoriaProducto.value;
+        const nombre = nombreProducto.value.trim();
+        const precio = Number(precioProducto.value);
+        const categoriaId = categoriaProducto.value;
 
-    if (!nombre || !categoriaId ||
-        !Number.isFinite(precio) || precio < 0) {
-        mostrarMensaje(
-            mensajeAdmin,
-            "Completa correctamente todos los campos.",
-            true
-        );
-        return;
-    }
-
-    const registro = {
-        nombre,
-        precio,
-        categoria_id: categoriaId
-    };
-
-    const boton = $("btnGuardar");
-    boton.disabled = true;
-    boton.textContent = "Guardando...";
-
-    try {
-        let resultado;
-
-        if (editando !== null) {
-            resultado = await supabaseClient
-                .from("productos")
-                .update(registro)
-                .eq("id", editando);
-        } else {
-            resultado = await supabaseClient
-                .from("productos")
-                .insert([registro]);
+        if (
+            !nombre ||
+            !categoriaId ||
+            !Number.isFinite(precio) ||
+            precio < 0
+        ) {
+            mostrarMensaje(
+                mensajeAdmin,
+                "Completa correctamente todos los campos.",
+                true
+            );
+            return;
         }
 
-        if (resultado.error) throw resultado.error;
+        const registro = {
+            nombre,
+            precio,
+            categoria_id: categoriaId
+        };
 
-        cancelarEdicion();
+        const boton = $("btnGuardar");
 
-        mostrarMensaje(
-            mensajeAdmin,
-            "Producto guardado correctamente."
-        );
+        boton.disabled = true;
+        boton.textContent = "Guardando...";
 
-        await cargarProductos();
+        try {
+            let resultado;
 
-    } catch (error) {
-        console.error(error);
-        mostrarMensaje(
-            mensajeAdmin,
-            "No se pudo guardar. Revisa tu sesión y permisos de Supabase.",
-            true
-        );
-    } finally {
-        boton.disabled = false;
-        boton.textContent = editando !== null
-            ? "Actualizar producto"
-            : "Guardar producto";
-    }
-});
+            if (editando !== null) {
+                resultado = await supabaseClient
+                    .from("productos")
+                    .update(registro)
+                    .eq("id", editando);
+            } else {
+                resultado = await supabaseClient
+                    .from("productos")
+                    .insert([registro]);
+            }
 
-// ==============================
+            if (resultado.error) {
+                throw resultado.error;
+            }
+
+            cancelarEdicion();
+
+            mostrarMensaje(
+                mensajeAdmin,
+                "Producto guardado correctamente."
+            );
+
+            await cargarProductos();
+
+        } catch (error) {
+            console.error("Error al guardar:", error);
+
+            mostrarMensaje(
+                mensajeAdmin,
+                "No se pudo guardar: " + error.message,
+                true
+            );
+
+        } finally {
+            boton.disabled = false;
+            boton.textContent = editando !== null
+                ? "Actualizar producto"
+                : "Guardar producto";
+        }
+    });
+}
+
+// =====================================
 // EDITAR PRODUCTO
-// ==============================
+// =====================================
 
 function editarProducto(id) {
     const producto = productos.find(
@@ -340,8 +416,9 @@ function editarProducto(id) {
 function cancelarEdicion() {
     editando = null;
 
-    productoId.value = "";
-    formProducto.reset();
+    if (productoId) productoId.value = "";
+
+    if (formProducto) formProducto.reset();
 
     $("tituloFormulario").textContent = "Registrar producto";
     $("btnGuardar").textContent = "Guardar producto";
@@ -350,9 +427,9 @@ function cancelarEdicion() {
 
 window.cancelarEdicion = cancelarEdicion;
 
-// ==============================
+// =====================================
 // ELIMINAR PRODUCTO
-// ==============================
+// =====================================
 
 async function eliminarProducto(id) {
     if (!confirm("¿Deseas eliminar este producto?")) return;
@@ -363,8 +440,8 @@ async function eliminarProducto(id) {
         .eq("id", id);
 
     if (error) {
-        console.error(error);
-        alert("No se pudo eliminar. Revisa los permisos.");
+        console.error("Error al eliminar:", error);
+        alert("No se pudo eliminar: " + error.message);
         return;
     }
 
@@ -373,14 +450,15 @@ async function eliminarProducto(id) {
     );
 
     mostrarCarrito();
+
     await cargarProductos();
 
     alert("Producto eliminado correctamente.");
 }
 
-// ==============================
-// CARRITO DE COMPRAS
-// ==============================
+// =====================================
+// AGREGAR AL CARRITO
+// =====================================
 
 function agregarCarrito(id) {
     const producto = productos.find(
@@ -407,6 +485,10 @@ function agregarCarrito(id) {
     mostrarCarrito();
 }
 
+// =====================================
+// CAMBIAR CANTIDAD
+// =====================================
+
 function cambiarCantidad(id, cambio) {
     const item = carrito.find(
         producto => String(producto.id) === String(id)
@@ -425,6 +507,10 @@ function cambiarCantidad(id, cambio) {
     mostrarCarrito();
 }
 
+// =====================================
+// QUITAR PRODUCTO DEL CARRITO
+// =====================================
+
 function quitarProducto(id) {
     carrito = carrito.filter(
         item => String(item.id) !== String(id)
@@ -433,8 +519,14 @@ function quitarProducto(id) {
     mostrarCarrito();
 }
 
+// =====================================
+// MOSTRAR CARRITO
+// =====================================
+
 function mostrarCarrito() {
     const lista = $("listaCarrito");
+
+    if (!lista) return;
 
     const cantidadTotal = carrito.reduce(
         (suma, item) => suma + item.cantidad,
@@ -447,6 +539,7 @@ function mostrarCarrito() {
     );
 
     $("cantidadCarrito").textContent = cantidadTotal;
+
     $("cantidadCarritoDetalle").textContent =
         `${cantidadTotal} producto(s)`;
 
@@ -457,7 +550,11 @@ function mostrarCarrito() {
         lista.innerHTML = `
             <div class="carrito-vacio">
                 <h3>Tu carrito está vacío</h3>
-                <p>Agrega productos desde nuestro catálogo.</p>
+
+                <p>
+                    Agrega productos desde nuestro catálogo.
+                </p>
+
                 <a href="#catalogo" class="boton boton-verde">
                     Ver productos
                 </a>
@@ -470,8 +567,13 @@ function mostrarCarrito() {
         <div class="item-carrito">
 
             <div class="item-carrito-info">
+
                 <h4>${escapar(item.nombre)}</h4>
-                <p>$${formatoPrecio(item.precio)} MXN por unidad</p>
+
+                <p>
+                    $${formatoPrecio(item.precio)} MXN por unidad
+                </p>
+
             </div>
 
             <div class="cantidad-controles">
@@ -527,88 +629,103 @@ function mostrarCarrito() {
     });
 }
 
+// =====================================
+// VACIAR CARRITO
+// =====================================
+
 function vaciarCarrito() {
     if (!carrito.length) return;
 
     if (!confirm("¿Deseas vaciar todo el carrito?")) return;
 
     carrito = [];
+
     mostrarCarrito();
 }
 
 window.vaciarCarrito = vaciarCarrito;
 
-// ==============================
+// =====================================
 // REGISTRAR PEDIDO
-// ==============================
+// =====================================
 
-formPedido.addEventListener("submit", async evento => {
-    evento.preventDefault();
+if (formPedido) {
+    formPedido.addEventListener("submit", async evento => {
+        evento.preventDefault();
 
-    if (!carrito.length) {
-        alert("Agrega productos antes de confirmar tu pedido.");
-        return;
-    }
+        if (!carrito.length) {
+            alert("Agrega productos antes de confirmar tu pedido.");
+            return;
+        }
 
-    const nombre = $("nombre").value.trim();
-    const direccion = $("direccion").value.trim();
-    const telefono = $("telefono").value.trim();
+        const nombre = $("nombre").value.trim();
+        const direccion = $("direccion").value.trim();
+        const telefono = $("telefono").value.trim();
 
-    if (!/^[0-9]{10}$/.test(telefono)) {
-        alert("El teléfono debe contener exactamente 10 dígitos.");
-        return;
-    }
+        if (!/^[0-9]{10}$/.test(telefono)) {
+            alert("El teléfono debe contener exactamente 10 dígitos.");
+            return;
+        }
 
-    const items = carrito.map(item => ({
-        id: item.id,
-        cantidad: item.cantidad
-    }));
+        const items = carrito.map(item => ({
+            id: item.id,
+            cantidad: item.cantidad
+        }));
 
-    const boton = formPedido.querySelector('[type="submit"]');
+        const boton = formPedido.querySelector('[type="submit"]');
 
-    boton.disabled = true;
-    boton.textContent = "Registrando pedido...";
+        boton.disabled = true;
+        boton.textContent = "Registrando pedido...";
 
-    try {
-        const { data, error } = await supabaseClient.rpc(
-            "crear_pedido",
-            {
-                p_nombre: nombre,
-                p_direccion: direccion,
-                p_telefono: telefono,
-                p_items: items
-            }
-        );
+        try {
+            const { data, error } = await supabaseClient.rpc(
+                "crear_pedido",
+                {
+                    p_nombre: nombre,
+                    p_direccion: direccion,
+                    p_telefono: telefono,
+                    p_items: items
+                }
+            );
 
-        if (error) throw error;
+            if (error) throw error;
 
-        alert(
-            `Pedido registrado correctamente.\n` +
-            `Folio: ${data.pedidoId}\n` +
-            `Total: $${formatoPrecio(data.total)} MXN`
-        );
+            alert(
+                "Pedido registrado correctamente.\n" +
+                "Respuesta: " + JSON.stringify(data)
+            );
 
-        formPedido.reset();
-        carrito = [];
-        mostrarCarrito();
+            formPedido.reset();
 
-    } catch (error) {
-        console.error(error);
-        alert(
-            "No se pudo registrar el pedido: " +
-            (error.message || "Error de conexión.")
-        );
-    } finally {
-        boton.disabled = false;
-        boton.textContent = "Confirmar pedido";
-    }
-});
+            carrito = [];
 
-// ==============================
+            mostrarCarrito();
+
+        } catch (error) {
+            console.error("Error al registrar pedido:", error);
+
+            alert(
+                "No se pudo registrar el pedido: " +
+                (error.message || "Error de conexión.")
+            );
+
+        } finally {
+            boton.disabled = false;
+            boton.textContent = "Confirmar pedido";
+        }
+    });
+}
+
+// =====================================
 // GRÁFICAS
-// ==============================
+// =====================================
 
 function mostrarGrafica() {
+    if (!panelGraficas || !window.Chart) {
+        alert("No se pudo cargar la librería de gráficas.");
+        return;
+    }
+
     panelGraficas.hidden = false;
 
     const conteos = categoriasLista.map(cat => ({
@@ -618,23 +735,30 @@ function mostrarGrafica() {
         ).length
     }));
 
-    if (grafica) grafica.destroy();
+    if (grafica) {
+        grafica.destroy();
+    }
 
     grafica = new Chart($("graficaCategorias"), {
         type: "bar",
+
         data: {
             labels: conteos.map(item => item.nombre),
+
             datasets: [{
                 label: "Productos registrados",
                 data: conteos.map(item => item.cantidad)
             }]
         },
+
         options: {
             responsive: true,
             animation: false,
+
             scales: {
                 y: {
                     beginAtZero: true,
+
                     ticks: {
                         precision: 0
                     }
@@ -644,34 +768,43 @@ function mostrarGrafica() {
     });
 }
 
-btnGraficas.addEventListener("click", () => {
-    if (panelGraficas.hidden) {
-        mostrarGrafica();
-        btnGraficas.textContent = "Ocultar gráficas";
-    } else {
-        panelGraficas.hidden = true;
-        btnGraficas.textContent = "Ver gráficas";
-    }
-});
+if (btnGraficas) {
+    btnGraficas.addEventListener("click", () => {
+        if (panelGraficas.hidden) {
+            mostrarGrafica();
+            btnGraficas.textContent = "Ocultar gráficas";
+        } else {
+            panelGraficas.hidden = true;
+            btnGraficas.textContent = "Ver gráficas";
+        }
+    });
+}
 
-// ==============================
+// =====================================
 // IMPRIMIR INVENTARIO
-// ==============================
+// =====================================
 
-btnImprimir.addEventListener("click", () => {
-    window.print();
-});
+if (btnImprimir) {
+    btnImprimir.addEventListener("click", () => {
+        window.print();
+    });
+}
 
-// ==============================
+// =====================================
 // BUSCADOR Y FILTROS
-// ==============================
+// =====================================
 
-buscar.addEventListener("input", mostrarProductos);
-categoria.addEventListener("change", mostrarProductos);
+if (buscar) {
+    buscar.addEventListener("input", mostrarProductos);
+}
 
-// ==============================
+if (categoria) {
+    categoria.addEventListener("change", mostrarProductos);
+}
+
+// =====================================
 // INICIAR SISTEMA
-// ==============================
+// =====================================
 
 async function iniciar() {
     try {
@@ -679,15 +812,19 @@ async function iniciar() {
         await cargarProductos();
         mostrarCarrito();
 
-    } catch (error) {
-        console.error("Error al iniciar:", error);
+        console.log("CASA CAMPOS: sistema iniciado correctamente.");
 
-        productosContenedor.innerHTML = `
-            <p class="mensaje-carga">
-                No se pudieron cargar los datos.
-                Revisa tu conexión con Supabase.
-            </p>
-        `;
+    } catch (error) {
+        console.error("Error al iniciar el sistema:", error);
+
+        if (productosContenedor) {
+            productosContenedor.innerHTML = `
+                <div class="sin-productos">
+                    <h3>No se pudieron cargar los datos</h3>
+                    <p>${escapar(error.message || "Error de conexión con Supabase.")}</p>
+                </div>
+            `;
+        }
     }
 }
 
