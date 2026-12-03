@@ -1,75 +1,106 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Casa Campos — Ferretería & Materiales</title>
+    <meta name="theme-color" content="#263b32">
+
+    <title>Casa Campos | Ferretería y Materiales</title>
+
     <link rel="stylesheet" href="estilos.css">
 </head>
 
 <body>
+
 <header class="encabezado">
     <div class="barra-superior">
-        CASA CAMPOS · TRADICIÓN, SOLIDEZ Y CALIDAD EN CADA PROYECTO
+        CASA CAMPOS | CALIDAD Y CONFIANZA PARA TUS PROYECTOS
     </div>
 
     <div class="header-contenido">
-        <div class="marca">
+        <a href="#inicio" class="marca">
             <div>
                 <h1>CASA CAMPOS</h1>
-                <p>Ferretería & Materiales de Construcción</p>
+                <p>Ferretería y Materiales de Construcción</p>
             </div>
-        </div>
+        </a>
 
         <nav>
             <a href="#inicio">Inicio</a>
             <a href="#catalogo">Productos</a>
             <a href="#administracion">Inventario</a>
-            <a href="#carrito">Carrito</a>
+            <a href="#carrito">
+                Carrito <span id="cantidadCarrito">0</span>
+            </a>
         </nav>
     </div>
 </header>
 
 <main>
-    <section id="inicio" class="portada"></section>
 
-    <section class="seccion" id="catalogo">
+    <!-- INICIO -->
+    <section id="inicio" class="portada">
+        <div class="portada-contenido">
+            <span class="etiqueta">BIENVENIDO A CASA CAMPOS</span>
+
+            <h2>Todo para construir tus proyectos</h2>
+
+            <p>
+                Encuentra herramientas, materiales y productos
+                de ferretería para tu hogar y construcción.
+            </p>
+
+            <a href="#catalogo" class="boton boton-terracota">
+                Ver productos
+            </a>
+        </div>
+    </section>
+
+    <!-- CATÁLOGO -->
+    <section id="catalogo" class="seccion">
+
         <div class="titulo-seccion">
             <span class="etiqueta">NUESTRO CATÁLOGO</span>
-            <h2>Productos de la ferretería</h2>
+            <h2>Productos disponibles</h2>
             <p>Encuentra lo que necesitas para tu próximo proyecto.</p>
         </div>
 
-        <div class="categorias" id="tarjetasCategorias">
-            <p class="mensaje-carga">Cargando categorías...</p>
-        </div>
+        <div class="catalogo-herramientas">
+            <input
+                type="search"
+                id="buscar"
+                placeholder="Buscar productos..."
+                aria-label="Buscar productos"
+            >
 
-        <div class="filtros">
-            <input type="search" id="buscar"
-                placeholder="Buscar herramienta o material...">
-
-            <select id="categoria">
+            <select id="categoria" aria-label="Filtrar por categoría">
                 <option value="">Todas las categorías</option>
             </select>
         </div>
 
-        <p id="contadorProductos" class="contador"></p>
+        <p id="contadorProductos" class="contador">
+            Productos disponibles
+        </p>
 
         <div id="productos" class="productos">
             <p class="mensaje-carga">Cargando productos...</p>
         </div>
+
     </section>
 
+    <!-- INVENTARIO -->
     <section id="administracion" class="seccion seccion-admin">
+
         <div class="titulo-seccion">
             <span class="etiqueta">CONTROL DEL NEGOCIO</span>
             <h2>Administración de inventario</h2>
-            <p>Agrega, modifica, consulta o elimina productos.</p>
+            <p>Administra los productos de Casa Campos.</p>
         </div>
 
         <div class="admin-resumen">
+
             <div class="resumen-card">
-                <span class="resumen-icono">▦</span>
                 <div>
                     <p>Productos registrados</p>
                     <h3 id="totalInventario">0</h3>
@@ -77,93 +108,121 @@
             </div>
 
             <div class="resumen-card">
-                <span class="resumen-icono">▤</span>
                 <div>
                     <p>Categorías disponibles</p>
                     <h3 id="totalCategorias">0</h3>
                 </div>
             </div>
+
         </div>
 
         <div class="admin-panel">
+
+            <!-- FORMULARIO DE PRODUCTOS -->
             <div class="formulario-admin">
-                <h3 id="tituloFormulario">Registrar nuevo producto</h3>
+
+                <h3 id="tituloFormulario">Registrar producto</h3>
 
                 <form id="formProducto">
+
                     <input type="hidden" id="productoId">
 
-                    <label for="nombreProducto">Nombre del producto</label>
-                    <input type="text" id="nombreProducto"
+                    <label for="nombreProducto">
+                        Nombre del producto
+                    </label>
+
+                    <input
+                        type="text"
+                        id="nombreProducto"
                         placeholder="Ej. Martillo de acero"
-                        maxlength="150" required>
+                        maxlength="150"
+                        required
+                    >
 
-                    <label for="precioProducto">Precio</label>
-                    <input type="number" id="precioProducto"
-                        placeholder="0.00" min="0" step="0.01" required>
+                    <label for="precioProducto">
+                        Precio en pesos
+                    </label>
 
-                    <label for="categoriaProducto">Categoría</label>
+                    <input
+                        type="number"
+                        id="precioProducto"
+                        placeholder="0.00"
+                        min="0"
+                        step="0.01"
+                        required
+                    >
+
+                    <label for="categoriaProducto">
+                        Categoría
+                    </label>
+
                     <select id="categoriaProducto" required>
                         <option value="">Selecciona una categoría</option>
                     </select>
 
                     <div class="formulario-botones">
-                        <button type="submit" class="boton boton-verde"
-                            id="btnGuardar">
+
+                        <button
+                            type="submit"
+                            class="boton boton-verde"
+                            id="btnGuardar"
+                        >
                             Guardar producto
                         </button>
 
-                        <button type="button" class="boton boton-secundario"
+                        <button
+                            type="button"
+                            class="boton boton-secundario"
                             id="btnCancelar"
                             onclick="cancelarEdicion()"
-                            style="display:none;">
+                            style="display:none;"
+                        >
                             Cancelar
                         </button>
+
                     </div>
+
                 </form>
 
                 <p id="mensajeAdmin" class="mensaje-admin"></p>
 
-                <hr>
-
-                <h3>Registrar categoría</h3>
-
-                <form id="formCategoria" class="form-categoria">
-                    <input type="text" id="nombreCategoria"
-                        placeholder="Nombre de la nueva categoría"
-                        maxlength="100" required>
-
-                    <button type="submit" class="boton boton-secundario">
-                        Agregar categoría
-                    </button>
-                </form>
-
-                <p id="mensajeCategoria" class="mensaje-admin"></p>
             </div>
 
+            <!-- TABLA DE INVENTARIO -->
             <div class="tabla-panel">
-                <h3>Inventario registrado</h3>
+
+                <h3>Productos registrados</h3>
 
                 <div class="acciones-reporte">
-                    <button type="button" class="boton boton-secundario"
-                        id="btnGraficas">
+
+                    <button
+                        type="button"
+                        class="boton boton-secundario"
+                        id="btnGraficas"
+                    >
                         Ver gráficas
                     </button>
 
-                    <button type="button" class="boton boton-secundario"
-                        id="btnImprimir">
+                    <button
+                        type="button"
+                        class="boton boton-secundario"
+                        id="btnImprimir"
+                    >
                         Imprimir inventario
                     </button>
+
                 </div>
 
                 <div id="panelGraficas" class="panel-graficas" hidden>
+
                     <h3>Productos por categoría</h3>
+
                     <canvas id="graficaCategorias"></canvas>
-                    <p class="nota-grafica">
-                        La gráfica se actualiza con los productos registrados.
-                    </p>
+
                 </div>
 
                 <div class="tabla-scroll">
+
                     <table>
                         <thead>
                             <tr>
@@ -176,70 +235,130 @@
 
                         <tbody id="tablaInventario">
                             <tr>
-                                <td colspan="4">Cargando inventario...</td>
+                                <td colspan="4">
+                                    Cargando inventario...
+                                </td>
                             </tr>
                         </tbody>
                     </table>
+
                 </div>
+
             </div>
+
         </div>
+
     </section>
 
+    <!-- CARRITO -->
     <section id="carrito" class="seccion carrito-seccion">
+
         <div class="titulo-seccion">
             <span class="etiqueta">TU COMPRA</span>
             <h2>Carrito de compras</h2>
-            <p>Revisa tus productos antes de realizar el pedido.</p>
+            <p>Revisa y administra tus productos antes de realizar el pedido.</p>
         </div>
 
         <div class="carrito-panel">
+
+            <div class="carrito-encabezado">
+                <h3>Productos seleccionados</h3>
+                <span id="cantidadCarritoDetalle">0 productos</span>
+            </div>
+
             <div id="listaCarrito">
-                <p class="carrito-vacio">Tu carrito está vacío.</p>
+                <p class="carrito-vacio">
+                    Tu carrito está vacío. Agrega productos del catálogo.
+                </p>
             </div>
 
-            <div class="total-carrito">
-                <span>Total de compra</span>
-                <strong>$<span id="total">0.00</span> MXN</strong>
+            <div class="carrito-acciones">
+
+                <button
+                    type="button"
+                    class="boton boton-secundario"
+                    onclick="vaciarCarrito()"
+                >
+                    Vaciar carrito
+                </button>
+
             </div>
 
-            <button type="button" class="boton boton-secundario"
-                onclick="vaciarCarrito()">
-                Vaciar carrito
-            </button>
+            <div class="resumen-compra">
 
+                <h3>Resumen de compra</h3>
+
+                <div class="resumen-linea">
+                    <span>Subtotal</span>
+                    <strong>$<span id="subtotal">0.00</span> MXN</strong>
+                </div>
+
+                <div class="resumen-linea">
+                    <span>Envío</span>
+                    <strong>Por confirmar</strong>
+                </div>
+
+                <div class="total-carrito">
+                    <span>Total de productos</span>
+                    <strong>$<span id="total">0.00</span> MXN</strong>
+                </div>
+
+            </div>
+
+            <!-- DATOS DEL CLIENTE -->
             <div class="datos-cliente">
+
                 <h3>Datos del cliente</h3>
 
                 <form id="formPedido">
-                    <input type="text" id="nombre"
-                        placeholder="Nombre completo"
-                        maxlength="100" required>
 
-                    <input type="text" id="direccion"
-                        placeholder="Dirección completa"
-                        maxlength="200" required>
+                    <label for="nombre">Nombre completo</label>
 
-                    <input type="tel" id="telefono"
-                        placeholder="Teléfono (10 dígitos)"
+                    <input
+                        type="text"
+                        id="nombre"
+                        placeholder="Escribe tu nombre"
+                        maxlength="100"
+                        required
+                    >
+
+                    <label for="direccion">Dirección</label>
+
+                    <input
+                        type="text"
+                        id="direccion"
+                        placeholder="Calle, número, colonia y ciudad"
+                        maxlength="200"
+                        required
+                    >
+
+                    <label for="telefono">Teléfono</label>
+
+                    <input
+                        type="tel"
+                        id="telefono"
+                        placeholder="Teléfono de 10 dígitos"
                         pattern="[0-9]{10}"
                         maxlength="10"
-                        title="Ingresa un número válido de 10 dígitos"
-                        required>
+                        required
+                    >
 
-                    <button type="submit" class="boton boton-terracota">
+                    <button
+                        type="submit"
+                        class="boton boton-terracota"
+                    >
                         Confirmar pedido
                     </button>
-                </form>
-            </div>
-        </div>
-    </section>
-</main>
 
-<footer class="footer">
-    <div class="footer-logo">CASA CAMPOS</div>
-    <p>Herramientas y materiales de construcción.</p>
-    <p>El aliado para tus proyectos y mejoras del hogar.</p>
-</footer>
+                </form>
+
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
