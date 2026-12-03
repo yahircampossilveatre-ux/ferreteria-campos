@@ -611,8 +611,10 @@ th {
     gap: 10px;
 }
 
+/* RESUMEN DE COMPRA COMPACTO */
+
 .resumen-compra {
-    padding: 20px;
+    padding: 12px;
     border: 1px solid var(--borde);
     border-radius: 7px;
     background: #f8f8f5;
@@ -620,6 +622,7 @@ th {
 
 .resumen-compra h3 {
     margin-top: 0;
+    margin-bottom: 6px;
     color: var(--verde);
 }
 
@@ -628,26 +631,76 @@ th {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 15px;
-    padding: 10px 0;
+    gap: 8px;
 }
 
 .resumen-linea {
+    padding: 5px 0;
     border-bottom: 1px solid var(--borde);
     color: var(--texto-suave);
-    font-size: 14px;
+    font-size: 12px;
 }
 
 .total-carrito {
-    margin-top: 8px;
-    font-size: 18px;
+    margin-top: 4px;
+    padding: 5px 0;
+    font-size: 14px;
     font-weight: bold;
 }
 
 .total-carrito strong {
     color: var(--terracota-oscuro);
-    font-size: 22px;
+    font-size: 15px;
 }
+
+/* =====================================
+   MÉTODOS DE PAGO PEQUEÑOS
+===================================== */
+
+.metodos-pago {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 4px 0;
+}
+
+.pago-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 6px;
+    border: 1px solid #d5ddd7;
+    border-radius: 4px;
+    background: white;
+    color: var(--verde);
+    font-size: 9px;
+    cursor: pointer;
+}
+
+.pago-mini input {
+    width: 10px;
+    height: 10px;
+    min-height: auto;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--verde);
+}
+
+.pago-mini span {
+    font-size: 9px;
+}
+
+.pago-mini:has(input:checked) {
+    background: #e8f0e9;
+    border-color: var(--verde);
+    font-weight: bold;
+}
+
+/* =====================================
+   DATOS DEL CLIENTE
+===================================== */
 
 .datos-cliente {
     padding-top: 10px;
@@ -778,7 +831,15 @@ a:focus-visible {
     }
 
     .total-carrito {
-        font-size: 16px;
+        font-size: 14px;
+    }
+
+    .total-carrito strong {
+        font-size: 15px;
+    }
+
+    .metodos-pago {
+        justify-content: flex-end;
     }
 }
 

@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -38,7 +39,9 @@
             </nav>
 
         </div>
+
     </header>
+
 
     <main>
 
@@ -47,7 +50,9 @@
 
             <div class="portada-contenido">
 
-                <span class="etiqueta">BIENVENIDO A CASA CAMPOS</span>
+                <span class="etiqueta">
+                    BIENVENIDO A CASA CAMPOS
+                </span>
 
                 <h2>Todo lo que necesitas para construir</h2>
 
@@ -65,7 +70,7 @@
         </section>
 
 
-        <!-- CATÁLOGO DE PRODUCTOS -->
+        <!-- CATÁLOGO -->
         <section id="catalogo" class="seccion">
 
             <div class="titulo-seccion">
@@ -80,7 +85,7 @@
 
             </div>
 
-            <!-- BUSCADOR Y FILTROS -->
+
             <div class="catalogo-herramientas">
 
                 <input
@@ -90,19 +95,25 @@
                     aria-label="Buscar productos"
                 >
 
-                <select id="categoria" aria-label="Filtrar por categoría">
+                <select
+                    id="categoria"
+                    aria-label="Filtrar por categoría"
+                >
                     <option value="">Todas las categorías</option>
                 </select>
 
             </div>
 
+
             <div class="catalogo-informacion">
+
                 <p id="contadorProductos" class="contador">
                     Cargando productos...
                 </p>
+
             </div>
 
-            <!-- TARJETAS DE PRODUCTOS -->
+
             <div id="productos" class="productos">
 
                 <p class="mensaje-carga">
@@ -114,7 +125,7 @@
         </section>
 
 
-        <!-- ADMINISTRACIÓN DE INVENTARIO -->
+        <!-- INVENTARIO -->
         <section id="administracion" class="seccion seccion-admin">
 
             <div class="titulo-seccion">
@@ -130,21 +141,26 @@
             </div>
 
 
-            <!-- RESUMEN -->
+            <!-- RESUMEN DEL INVENTARIO -->
             <div class="admin-resumen">
 
                 <div class="resumen-card">
+
                     <div>
                         <p>Productos registrados</p>
                         <h3 id="totalInventario">0</h3>
                     </div>
+
                 </div>
 
+
                 <div class="resumen-card">
+
                     <div>
                         <p>Categorías disponibles</p>
                         <h3 id="totalCategorias">0</h3>
                     </div>
+
                 </div>
 
             </div>
@@ -152,16 +168,22 @@
 
             <div class="admin-panel">
 
-                <!-- FORMULARIO -->
+
+                <!-- FORMULARIO DE PRODUCTOS -->
                 <div class="formulario-admin">
 
                     <h3 id="tituloFormulario">
                         Registrar producto
                     </h3>
 
+
                     <form id="formProducto">
 
-                        <input type="hidden" id="productoId">
+                        <input
+                            type="hidden"
+                            id="productoId"
+                        >
+
 
                         <label for="nombreProducto">
                             Nombre del producto
@@ -174,6 +196,7 @@
                             maxlength="150"
                             required
                         >
+
 
                         <label for="precioProducto">
                             Precio en pesos mexicanos
@@ -188,15 +211,19 @@
                             required
                         >
 
+
                         <label for="categoriaProducto">
                             Categoría
                         </label>
 
                         <select id="categoriaProducto" required>
+
                             <option value="">
                                 Selecciona una categoría
                             </option>
+
                         </select>
+
 
                         <div class="formulario-botones">
 
@@ -207,6 +234,7 @@
                             >
                                 Guardar producto
                             </button>
+
 
                             <button
                                 type="button"
@@ -222,15 +250,17 @@
 
                     </form>
 
+
                     <p id="mensajeAdmin" class="mensaje-admin"></p>
 
                 </div>
 
 
-                <!-- TABLA -->
+                <!-- TABLA DE INVENTARIO -->
                 <div class="tabla-panel">
 
                     <h3>Inventario registrado</h3>
+
 
                     <div class="acciones-reporte">
 
@@ -241,6 +271,7 @@
                         >
                             Ver gráficas
                         </button>
+
 
                         <button
                             type="button"
@@ -267,19 +298,22 @@
                     </div>
 
 
-                    <!-- TABLA DE PRODUCTOS -->
+                    <!-- TABLA -->
                     <div class="tabla-scroll">
 
                         <table>
 
                             <thead>
+
                                 <tr>
                                     <th>Producto</th>
                                     <th>Categoría</th>
                                     <th>Precio</th>
                                     <th>Acciones</th>
                                 </tr>
+
                             </thead>
+
 
                             <tbody id="tablaInventario">
 
@@ -302,7 +336,7 @@
         </section>
 
 
-        <!-- CARRITO DE COMPRAS -->
+        <!-- CARRITO -->
         <section id="carrito" class="seccion carrito-seccion">
 
             <div class="titulo-seccion">
@@ -319,6 +353,7 @@
 
 
             <div class="carrito-panel">
+
 
                 <!-- ENCABEZADO DEL CARRITO -->
                 <div class="carrito-encabezado">
@@ -343,7 +378,7 @@
                 </div>
 
 
-                <!-- ACCIONES -->
+                <!-- ACCIONES DEL CARRITO -->
                 <div class="carrito-acciones">
 
                     <button
@@ -354,7 +389,11 @@
                         Vaciar carrito
                     </button>
 
-                    <a href="#catalogo" class="boton boton-verde">
+
+                    <a
+                        href="#catalogo"
+                        class="boton boton-verde"
+                    >
                         Seguir comprando
                     </a>
 
@@ -366,6 +405,7 @@
 
                     <h3>Resumen de compra</h3>
 
+
                     <div class="resumen-linea">
 
                         <span>Subtotal</span>
@@ -376,6 +416,7 @@
 
                     </div>
 
+
                     <div class="resumen-linea">
 
                         <span>Envío</span>
@@ -383,6 +424,7 @@
                         <strong>Por confirmar</strong>
 
                     </div>
+
 
                     <div class="total-carrito">
 
@@ -394,6 +436,40 @@
 
                     </div>
 
+
+                    <!-- MÉTODOS DE PAGO PEQUEÑOS -->
+                    <div class="metodos-pago">
+
+                        <label class="pago-mini">
+
+                            <input
+                                type="radio"
+                                name="metodoPago"
+                                value="Efectivo"
+                                form="formPedido"
+                                required
+                            >
+
+                            <span>💵 Efectivo</span>
+
+                        </label>
+
+
+                        <label class="pago-mini">
+
+                            <input
+                                type="radio"
+                                name="metodoPago"
+                                value="Tarjeta o débito"
+                                form="formPedido"
+                            >
+
+                            <span>💳 Tarjeta</span>
+
+                        </label>
+
+                    </div>
+
                 </div>
 
 
@@ -402,7 +478,9 @@
 
                     <h3>Datos del cliente</h3>
 
+
                     <form id="formPedido">
+
 
                         <label for="nombre">
                             Nombre completo
@@ -416,6 +494,7 @@
                             required
                         >
 
+
                         <label for="direccion">
                             Dirección de entrega
                         </label>
@@ -427,6 +506,7 @@
                             maxlength="200"
                             required
                         >
+
 
                         <label for="telefono">
                             Número telefónico
@@ -440,6 +520,7 @@
                             maxlength="10"
                             required
                         >
+
 
                         <button
                             type="submit"
@@ -478,13 +559,12 @@
 
 
     <!-- LIBRERÍAS -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script type="module" src="./script.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <script type="module" src="script.js"></script>
+    <!-- SCRIPT PRINCIPAL -->
+    <script type="module" src="./script.js"></script>
 
 </body>
 </html>
