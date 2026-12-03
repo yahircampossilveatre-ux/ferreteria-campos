@@ -1,0 +1,154 @@
+
+/* CATEGORÍAS DEL CATÁLOGO */
+
+.categorias {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin: 30px 0;
+}
+
+.categoria-card {
+    background: #ffffff;
+    border: 1px solid #dedbd5;
+    border-radius: 6px;
+    padding: 22px 12px;
+    min-height: 125px;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.categoria-card:hover {
+    background: #f5eee7;
+    border-color: #a85d3c;
+}
+
+.categoria-card span {
+    display: block;
+    font-size: 30px;
+    margin-bottom: 12px;
+}
+
+.categoria-card h3 {
+    color: #292929;
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 800px) {
+    .categorias {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 400px) {
+    .categorias {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* FUNCIONES AGREGADAS PARA CASA CAMPOS */
+.form-categoria {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+.form-categoria input {
+    flex: 1 1 190px;
+    min-width: 0;
+}
+.acciones-reporte {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 15px 0;
+}
+.panel-graficas {
+    margin: 18px 0;
+    padding: 18px;
+    border: 1px solid #dedbd5;
+    border-radius: 6px;
+    background: #fff;
+}
+.panel-graficas canvas {
+    max-height: 360px;
+}
+.nota-grafica {
+    font-size: 13px;
+    color: #666;
+}
+.producto-card, .item-carrito {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+    padding: 16px;
+    margin: 12px 0;
+    border: 1px solid #dedbd5;
+    border-radius: 6px;
+    background: #fff;
+}
+.producto-card h3 {
+    margin: 0 0 6px;
+}
+.producto-card p {
+    margin: 4px 0;
+}
+.producto-card strong {
+    display: inline-block;
+    margin-top: 6px;
+}
+.boton-tabla {
+    padding: 7px 10px;
+    margin: 2px;
+    border: 1px solid #b8b1a8;
+    border-radius: 4px;
+    background: #f7f5f1;
+    cursor: pointer;
+}
+.boton-tabla.eliminar {
+    color: #a32626;
+}
+[hidden] {
+    display: none !important;
+}
+@media print {
+    header, footer, nav, .portada, #catalogo, #carrito,
+    .formulario-admin, .acciones-reporte, .form-categoria,
+    .boton, button, input, select, .mensaje-admin {
+        display: none !important;
+    }
+    body {
+        background: white !important;
+        color: black !important;
+    }
+    #administracion {
+        display: block !important;
+        padding: 0 !important;
+    }
+    .admin-panel, .tabla-panel {
+        display: block !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        border: 0 !important;
+    }
+    .tabla-scroll {
+        overflow: visible !important;
+    }
+    table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+    }
+    th, td {
+        border: 1px solid #777 !important;
+        padding: 8px !important;
+        color: black !important;
+    }
+}
