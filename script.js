@@ -321,6 +321,7 @@ if (formProducto) {
         if (
             !nombre ||
             !categoriaId ||
+            precioProducto.value.trim() === "" ||
             !Number.isFinite(precio) ||
             precio < 0
         ) {
@@ -333,8 +334,8 @@ if (formProducto) {
         }
 
         const registro = {
-            nombre,
-            precio,
+            nombre: nombre,
+            precio: precio,
             categoria_id: categoriaId
         };
 
@@ -343,7 +344,9 @@ if (formProducto) {
 
         if (boton) {
             boton.disabled = true;
-            boton.textContent = "Guardando...";
+            boton.textContent = estabaEditando
+                ? "Actualizando..."
+                : "Guardando...";
         }
 
         try {
@@ -368,17 +371,20 @@ if (formProducto) {
 
             mostrarMensaje(
                 mensajeAdmin,
-                "Producto guardado correctamente."
+                estabaEditando
+                    ? "Producto actualizado correctamente."
+                    : "Producto guardado correctamente."
             );
 
             await cargarProductos();
 
         } catch (error) {
-            console.error("Error al guardar:", error);
+            console.error("Error al guardar producto:", error);
 
             mostrarMensaje(
                 mensajeAdmin,
-                "No se pudo guardar: " + error.message,
+                "No se pudo guardar: " +
+                (error.message || "Error desconocido."),
                 true
             );
 
@@ -678,7 +684,6 @@ function imprimirTicket(ventana = null) {
 
     const pedido = ultimoPedido;
 
-    // Usar una ventana que se abrió durante el clic del usuario.
     const ticket = ventana || window.open(
         "",
         "_blank",
@@ -886,7 +891,6 @@ function imprimirTicket(ventana = null) {
     ticket.document.close();
 }
 
-// Permite volver a imprimir el último pedido.
 window.imprimirTicket = imprimirTicket;
 
 // =====================================
@@ -902,11 +906,24 @@ if (formPedido) {
             return;
         }
 
-        const nombre = $("nombre").value.trim();
-        const direccion = $("direccion").value.trim();
-        const telefono = $("telefono").value.trim();
+        const nombreInput = $("nombre");
+        const direccionInput = $("direccion");
+        const telefonoInput = $("telefono");
 
-        if (!nombre || !direccion || !/^[0-9]{10}$/.test(telefono)) {
+        if (!nombreInput || !direccionInput || !telefonoInput) {
+            alert("No se encontraron los campos del comprador en el HTML.");
+            return;
+        }
+
+        const nombre = nombreInput.value.trim();
+        const direccion = direccionInput.value.trim();
+        const telefono = telefonoInput.value.trim();
+
+        if (
+            !nombre ||
+            !direccion ||
+            !/^[0-9]{10}$/.test(telefono)
+        ) {
             alert(
                 "Completa correctamente los datos del comprador. " +
                 "El teléfono debe contener 10 dígitos."
@@ -914,7 +931,6 @@ if (formPedido) {
             return;
         }
 
-        // Copia de los productos antes de vaciar el carrito.
         const productosComprados = carrito.map(item => ({
             id: item.id,
             nombre: item.nombre,
@@ -928,15 +944,16 @@ if (formPedido) {
             0
         );
 
+        // Se envían ambas propiedades para mantener
+        // compatibilidad con la lectura del JSON en SQL.
         const items = productosComprados.map(item => ({
             id: item.id,
+            producto_id: item.id,
             cantidad: item.cantidad
         }));
 
         const boton = formPedido.querySelector('[type="submit"]');
 
-        // Abrir la ventana antes de esperar a Supabase,
-        // para evitar que el navegador bloquee la impresión.
         const ventanaTicket = window.open(
             "",
             "_blank",
@@ -961,9 +978,19 @@ if (formPedido) {
 
             if (error) throw error;
 
-            // Guardar todos los datos para el ticket.
+            // La función SQL puede devolver un objeto
+            // o un resultado envuelto en un arreglo.
+            const respuesta = Array.isArray(data)
+                ? data[0]
+                : data;
+
             ultimoPedido = {
-                folio: data?.id || data?.pedido_id || Date.now(),
+                folio:
+                    respuesta?.pedidoId ||
+                    respuesta?.pedido_id ||
+                    respuesta?.id ||
+                    Date.now(),
+
                 nombre,
                 direccion,
                 telefono,
@@ -978,7 +1005,6 @@ if (formPedido) {
             mostrarCarrito();
             formPedido.reset();
 
-            // Imprimir el comprobante.
             imprimirTicket(ventanaTicket);
 
         } catch (error) {
@@ -1020,6 +1046,7 @@ function mostrarGrafica() {
 
     const conteos = categoriasLista.map(cat => ({
         nombre: cat.nombre,
+
         cantidad: productos.filter(
             p => String(p.categoria_id) === String(cat.id)
         ).length
@@ -1048,6 +1075,7 @@ function mostrarGrafica() {
             scales: {
                 y: {
                     beginAtZero: true,
+
                     ticks: {
                         precision: 0
                     }
@@ -1099,6 +1127,7 @@ async function iniciar() {
     try {
         await cargarCategorias();
         await cargarProductos();
+
         mostrarCarrito();
 
         console.log(
@@ -1112,6 +1141,7 @@ async function iniciar() {
             productosContenedor.innerHTML = `
                 <div class="sin-productos">
                     <h3>No se pudieron cargar los datos</h3>
+
                     <p>
                         ${escapar(
                             error.message ||
