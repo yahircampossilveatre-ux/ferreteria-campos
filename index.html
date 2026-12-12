@@ -3,101 +3,65 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101827">
-  <title>Zona de Combate | Juego de disparos</title>
+  <meta name="theme-color" content="#080d18">
+  <title>NEON RUSH | Carreras arcade</title>
   <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="Zona de Combate">
-      <span class="brand-icon">✦</span>
-      <span>ZONA DE <b>COMBATE</b></span>
-    </a>
-    <div class="top-actions">
-      <span class="status"><i></i> JUGADOR EN LÍNEA</span>
-      <button id="soundBtn" class="small-btn" type="button" aria-pressed="false">🔊 Sonido</button>
-    </div>
+    <a class="brand" href="#"><span class="brand-mark">NR</span><span>NEON <b>RUSH</b></span></a>
+    <div class="top-right"><span class="live"><i></i> ARCADE RACING</span><button id="soundBtn" class="small-btn">🔇 Sonido</button></div>
   </header>
 
-  <main class="layout">
+  <main class="container">
     <section class="intro">
-      <p class="eyebrow">ARCADE · SUPERVIVENCIA</p>
-      <h1>Sobrevive a la <span>oleada.</span></h1>
-      <p class="subtitle">Enfréntate a enemigos cada vez más peligrosos. Apunta, dispara y consigue la puntuación más alta.</p>
+      <p class="eyebrow">MODO CONTRARRELOJ · SUPERVIVENCIA</p>
+      <h1>DOMINA LA <span>CARRETERA.</span></h1>
+      <p>Esquiva el tráfico, acelera a fondo y consigue el mejor récord. ¡La pista no perdona!</p>
     </section>
 
-    <section class="game-shell" aria-label="Videojuego de disparos">
+    <section class="game-panel">
       <div class="hud">
-        <div class="hud-item"><span>PUNTUACIÓN</span><strong id="score">000000</strong></div>
-        <div class="hud-item"><span>OLEADA</span><strong id="wave">01</strong></div>
-        <div class="hud-item health-item"><span>ENERGÍA</span><div class="health-track"><div id="healthFill"></div></div><strong id="health">100%</strong></div>
-        <div class="hud-item"><span>RÉCORD</span><strong id="best">000000</strong></div>
+        <div><small>PUNTUACIÓN</small><strong id="score">000000</strong></div>
+        <div><small>VELOCIDAD</small><strong><span id="speed">0</span><em> KM/H</em></strong></div>
+        <div><small>DISTANCIA</small><strong><span id="distance">0.0</span><em> KM</em></strong></div>
+        <div><small>RÉCORD</small><strong id="best">000000</strong></div>
       </div>
 
-      <div class="canvas-wrap">
-        <canvas id="game" width="960" height="600" aria-label="Área de juego"></canvas>
-
-        <div id="startScreen" class="screen">
-          <div class="screen-card">
-            <p class="eyebrow">MISIÓN 01</p>
-            <h2>¿Estás listo?</h2>
-            <p>Elimina a los enemigos y no dejes que te alcancen.</p>
-            <button id="startBtn" class="primary-btn" type="button">▶ INICIAR PARTIDA</button>
-            <small>WASD / FLECHAS para moverte · MOUSE para apuntar · CLIC o ESPACIO para disparar</small>
+      <div class="stage">
+        <canvas id="game" width="800" height="600" aria-label="Videojuego de carreras"></canvas>
+        <div id="startScreen" class="overlay">
+          <div class="overlay-card">
+            <p class="eyebrow">BIENVENIDO A LA PISTA</p>
+            <h2>¿LISTO PARA CORRER?</h2>
+            <p>Evita los autos, recoge energía y usa el nitro para alcanzar velocidades increíbles.</p>
+            <button id="startBtn" class="main-btn">▶ INICIAR CARRERA</button>
+            <small>← → o A / D para girar · ↑ / W acelerar · ↓ / S frenar · ESPACIO nitro · P pausa</small>
           </div>
         </div>
-
-        <div id="pauseScreen" class="screen hidden">
-          <div class="screen-card">
-            <p class="eyebrow">PARTIDA EN PAUSA</p>
-            <h2>Tómate un respiro.</h2>
-            <button id="resumeBtn" class="primary-btn" type="button">CONTINUAR</button>
-          </div>
-        </div>
-
-        <div id="gameOverScreen" class="screen hidden">
-          <div class="screen-card">
-            <p class="eyebrow">MISIÓN TERMINADA</p>
-            <h2>Fin del juego</h2>
-            <p>Tu puntuación: <strong id="finalScore">0</strong></p>
-            <button id="restartBtn" class="primary-btn" type="button">↻ VOLVER A JUGAR</button>
-          </div>
-        </div>
+        <div id="pauseScreen" class="overlay hidden"><div class="overlay-card"><p class="eyebrow">PAUSA</p><h2>EN LOS BOXES</h2><button id="resumeBtn" class="main-btn">CONTINUAR</button></div></div>
+        <div id="overScreen" class="overlay hidden"><div class="overlay-card"><p class="eyebrow">FIN DE LA CARRERA</p><h2>¡BUEN INTENTO!</h2><p>Tu puntuación: <b id="finalScore">0</b></p><button id="restartBtn" class="main-btn">↻ VOLVER A CORRER</button></div></div>
       </div>
 
-      <div class="game-footer">
-        <span><i class="legend player"></i> TÚ</span>
-        <span><i class="legend enemy"></i> ENEMIGOS</span>
-        <span class="footer-tip">P = PAUSAR</span>
-        <button id="pauseBtn" class="pause-btn" type="button">Ⅱ PAUSAR</button>
+      <div class="bottom-bar">
+        <div class="nitro"><span>NITRO</span><div class="nitro-track"><div id="nitroFill"></div></div></div>
+        <span class="tip">EVITA LOS VEHÍCULOS Y NO SALGAS DE LA PISTA</span>
+        <button id="pauseBtn" class="small-btn">Ⅱ PAUSAR</button>
       </div>
     </section>
 
-    <section class="below-grid">
-      <article class="info-card">
-        <span class="info-icon">⌨</span>
-        <div><h3>Controles</h3><p>Muévete con WASD o las flechas. Apunta con el mouse y dispara con clic o barra espaciadora.</p></div>
-      </article>
-      <article class="info-card">
-        <span class="info-icon">◎</span>
-        <div><h3>Sobrevive</h3><p>Evita el contacto con los enemigos. Cada oleada aumenta la dificultad y tu puntuación.</p></div>
-      </article>
-      <article class="info-card">
-        <span class="info-icon">★</span>
-        <div><h3>Consigue el récord</h3><p>Tu mejor puntuación se guarda automáticamente en este dispositivo.</p></div>
-      </article>
+    <section class="features">
+      <article><span>🏁</span><div><h3>Corre por el récord</h3><p>Cuanto más tiempo sobrevivas, más puntos conseguirás.</p></div></article>
+      <article><span>⚡</span><div><h3>Usa el nitro</h3><p>Activa el impulso cuando necesites un extra de velocidad.</p></div></article>
+      <article><span>🚘</span><div><h3>Esquiva el tráfico</h3><p>Los vehículos aparecen cada vez más rápido.</p></div></article>
     </section>
 
-    <section class="touch-controls" aria-label="Controles táctiles">
-      <div class="dpad">
-        <button data-key="ArrowUp" aria-label="Arriba">▲</button>
-        <div><button data-key="ArrowLeft" aria-label="Izquierda">◀</button><button data-key="ArrowDown" aria-label="Abajo">▼</button><button data-key="ArrowRight" aria-label="Derecha">▶</button></div>
-      </div>
-      <button id="touchFire" class="fire-btn" type="button">DISPARAR</button>
+    <section class="mobile-controls">
+      <div class="steering"><button data-steer="left">◀</button><button data-steer="right">▶</button></div>
+      <div class="pedals"><button data-pedal="gas">ACELERAR</button><button data-pedal="brake">FRENAR</button><button id="mobileNitro">NITRO ⚡</button></div>
     </section>
   </main>
-
-  <footer class="site-footer">ZONA DE COMBATE <span>·</span> JUEGO ARCADE DE SUPERVIVENCIA</footer>
-  <script type="module" src="script.js"></script>
+  <footer>NEON RUSH <span>•</span> ARCADE RACING EXPERIENCE</footer>
+  <script src="script.js"></script>
 </body>
 </html>

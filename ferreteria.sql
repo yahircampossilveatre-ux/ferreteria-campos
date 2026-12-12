@@ -1,7 +1,2 @@
--- ZONA DE COMBATE
--- Esta versión del videojuego no necesita base de datos.
--- La puntuación más alta se guarda en el almacenamiento local del navegador
--- (localStorage), por lo que no es necesario ejecutar SQL en Supabase.
---
--- Si más adelante quieres guardar puntuaciones en línea y crear una tabla
--- de clasificación para todos los jugadores, se puede agregar esa función.
+-- NEON RUSH no requiere base de datos.
+-- El récord se guarda en localStorage del navegador.

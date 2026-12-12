@@ -1,285 +1,36 @@
-// ZONA DE COMBATE - juego arcade independiente (no requiere Supabase).
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-const $ = (id) => document.getElementById(id);
-
+// NEON RUSH - videojuego arcade de carreras
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
 const W = canvas.width, H = canvas.height;
 const keys = new Set();
-const pointer = { x: W / 2 + 100, y: H / 2, down: false, active: false };
-let player, bullets, enemies, particles, score, wave, health, spawnTimer;
-let running = false, paused = false, gameOver = false;
-let lastTime = 0, fireCooldown = 0, soundOn = false, audioContext = null;
-let best = Number(localStorage.getItem("zonaCombateBest") || 0);
-
-$("best").textContent = formatScore(best);
-
-function formatScore(value) { return String(value).padStart(6, "0"); }
-function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
-function random(min, max) { return Math.random() * (max - min) + min; }
-
-function resetGame() {
-  player = { x: W / 2, y: H / 2, r: 15, speed: 245, angle: 0, invulnerable: 0 };
-  bullets = []; enemies = []; particles = [];
-  score = 0; wave = 1; health = 100; spawnTimer = 0.6; fireCooldown = 0;
-  updateHud();
-  gameOver = false; paused = false; running = true;
-  $("startScreen").classList.add("hidden");
-  $("pauseScreen").classList.add("hidden");
-  $("gameOverScreen").classList.add("hidden");
-  $("pauseBtn").textContent = "Ⅱ PAUSAR";
-  lastTime = performance.now();
-  requestAnimationFrame(loop);
-}
-
-function updateHud() {
-  $("score").textContent = formatScore(score);
-  $("wave").textContent = String(wave).padStart(2, "0");
-  $("health").textContent = `${Math.max(0, Math.ceil(health))}%`;
-  $("healthFill").style.width = `${clamp(health, 0, 100)}%`;
-  $("healthFill").style.background = health < 30 ? "#ff684f" : "#72e6a2";
-}
-
-function spawnEnemy() {
-  const side = Math.floor(Math.random() * 4);
-  let x = side === 0 ? -25 : side === 1 ? W + 25 : random(0, W);
-  let y = side === 2 ? -25 : side === 3 ? H + 25 : random(0, H);
-  const tough = wave >= 3 && Math.random() < Math.min(.12 + wave * .025, .42);
-  enemies.push({
-    x, y, r: tough ? 19 : random(12, 16),
-    speed: (tough ? 54 : 72) + wave * (tough ? 5 : 7),
-    hp: tough ? 3 : 1, maxHp: tough ? 3 : 1,
-    damage: tough ? 18 : 12, color: tough ? "#ffb14f" : "#ff704f"
-  });
-}
-
-function shoot() {
-  if (fireCooldown > 0 || !running || paused || gameOver) return;
-  let targetAngle = player.angle;
-  if (!pointer.active && enemies.length) {
-    const nearest = enemies.reduce((a, b) =>
-      Math.hypot(a.x - player.x, a.y - player.y) < Math.hypot(b.x - player.x, b.y - player.y) ? a : b);
-    targetAngle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
-  }
-  const speed = 610;
-  bullets.push({
-    x: player.x + Math.cos(targetAngle) * 20,
-    y: player.y + Math.sin(targetAngle) * 20,
-    vx: Math.cos(targetAngle) * speed,
-    vy: Math.sin(targetAngle) * speed, life: 1.15
-  });
-  fireCooldown = .17;
-  playTone(520, .045, "square", .025);
-}
-
-function playTone(freq, duration, type = "sine", volume = .035) {
-  if (!soundOn) return;
-  try {
-    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    osc.type = type; osc.frequency.value = freq;
-    gain.gain.setValueAtTime(volume, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + duration);
-    osc.connect(gain); gain.connect(audioContext.destination);
-    osc.start(); osc.stop(audioContext.currentTime + duration);
-  } catch (_) {}
-}
-
-function burst(x, y, color, count = 9) {
-  for (let i = 0; i < count; i++) {
-    const a = random(0, Math.PI * 2), s = random(35, 180);
-    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: random(.2, .48), max: .48, color });
-  }
-}
-
-function update(dt) {
-  if (!running || paused || gameOver) return;
-  const dx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
-  const dy = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
-  const length = Math.hypot(dx, dy) || 1;
-  player.x = clamp(player.x + dx / length * player.speed * dt, player.r, W - player.r);
-  player.y = clamp(player.y + dy / length * player.speed * dt, player.r, H - player.r);
-
-  if (pointer.active) player.angle = Math.atan2(pointer.y - player.y, pointer.x - player.x);
-  else if (enemies.length) {
-    const nearest = enemies.reduce((a, b) =>
-      Math.hypot(a.x - player.x, a.y - player.y) < Math.hypot(b.x - player.x, b.y - player.y) ? a : b);
-    player.angle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
-  }
-
-  fireCooldown = Math.max(0, fireCooldown - dt);
-  if (keys.has("Space") || pointer.down) shoot();
-
-  spawnTimer -= dt;
-  if (spawnTimer <= 0) {
-    spawnEnemy();
-    spawnTimer = Math.max(.32, 1.25 - wave * .065) * random(.75, 1.2);
-  }
-
-  for (const b of bullets) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; }
-  bullets = bullets.filter(b => b.life > 0 && b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H + 20);
-
-  for (const e of enemies) {
-    const a = Math.atan2(player.y - e.y, player.x - e.x);
-    e.x += Math.cos(a) * e.speed * dt;
-    e.y += Math.sin(a) * e.speed * dt;
-    if (Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r) {
-      if (player.invulnerable <= 0) {
-        health -= e.damage;
-        player.invulnerable = .65;
-        burst(player.x, player.y, "#38d9e6", 13);
-        playTone(115, .12, "sawtooth", .06);
-        e.hp = 0;
-        if (health <= 0) endGame();
-      }
-    }
-  }
-  player.invulnerable = Math.max(0, player.invulnerable - dt);
-
-  for (const b of bullets) {
-    for (const e of enemies) {
-      if (e.hp > 0 && Math.hypot(b.x - e.x, b.y - e.y) < e.r + 5) {
-        e.hp--; b.life = 0;
-        burst(b.x, b.y, "#ffd27a", 3);
-        if (e.hp <= 0) {
-          score += e.maxHp === 3 ? 35 : 10;
-          burst(e.x, e.y, e.color, 13);
-          playTone(180, .07, "triangle", .035);
-        }
-        break;
-      }
-    }
-  }
-  enemies = enemies.filter(e => e.hp > 0);
-  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; p.vx *= .97; p.vy *= .97; }
-  particles = particles.filter(p => p.life > 0);
-
-  const nextWave = 1 + Math.floor(score / 180);
-  if (nextWave > wave) { wave = nextWave; health = Math.min(100, health + 8); }
-  updateHud();
-}
-
-function drawBackground() {
-  ctx.fillStyle = "#0a1422"; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(91,125,158,.12)"; ctx.lineWidth = 1;
-  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  ctx.strokeStyle = "rgba(56,217,230,.16)"; ctx.strokeRect(12, 12, W - 24, H - 24);
-}
-
-function draw() {
-  drawBackground();
-  for (const p of particles) {
-    ctx.globalAlpha = Math.max(0, p.life / p.max);
-    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  for (const b of bullets) {
-    ctx.fillStyle = "#ffe08a"; ctx.shadowColor = "#ffb84d"; ctx.shadowBlur = 12;
-    ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.shadowBlur = 0;
-  for (const e of enemies) {
-    ctx.fillStyle = e.color; ctx.shadowColor = e.color; ctx.shadowBlur = 13;
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0; ctx.fillStyle = "#341c20";
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.r * .48, 0, Math.PI * 2); ctx.fill();
-    if (e.maxHp > 1) {
-      ctx.fillStyle = "#243348"; ctx.fillRect(e.x - 17, e.y - e.r - 9, 34, 4);
-      ctx.fillStyle = "#ffd27a"; ctx.fillRect(e.x - 17, e.y - e.r - 9, 34 * e.hp / e.maxHp, 4);
-    }
-  }
-  if (player) {
-    ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
-    ctx.globalAlpha = player.invulnerable > 0 && Math.floor(performance.now() / 75) % 2 ? .35 : 1;
-    ctx.fillStyle = "#d9fbff"; ctx.shadowColor = "#38d9e6"; ctx.shadowBlur = 18;
-    ctx.fillRect(0, -5, 25, 10);
-    ctx.fillStyle = "#38d9e6"; ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#0b2633"; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.restore(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
-  }
-  if (paused) {
-    ctx.fillStyle = "rgba(3,8,16,.45)"; ctx.fillRect(0, 0, W, H);
-  }
-}
-
-function loop(timestamp) {
-  if (!running) return;
-  const dt = Math.min((timestamp - lastTime) / 1000, .035);
-  lastTime = timestamp;
-  update(dt); draw();
-  if (running && !paused) requestAnimationFrame(loop);
-}
-
-function endGame() {
-  health = 0; running = false; gameOver = true;
-  if (score > best) { best = score; localStorage.setItem("zonaCombateBest", String(best)); }
-  $("best").textContent = formatScore(best);
-  $("finalScore").textContent = score;
-  $("gameOverScreen").classList.remove("hidden");
-  $("pauseBtn").textContent = "Ⅱ PAUSAR";
-  draw();
-}
-
-function togglePause() {
-  if (!running || gameOver) return;
-  paused = !paused;
-  $("pauseScreen").classList.toggle("hidden", !paused);
-  $("pauseBtn").textContent = paused ? "▶ CONTINUAR" : "Ⅱ PAUSAR";
-  if (!paused) { lastTime = performance.now(); requestAnimationFrame(loop); }
-  else draw();
-}
-
-function canvasPoint(event) {
-  const rect = canvas.getBoundingClientRect();
-  return { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
-}
-
-canvas.addEventListener("pointermove", e => {
-  const p = canvasPoint(e); pointer.x = p.x; pointer.y = p.y; pointer.active = true;
-});
-canvas.addEventListener("pointerdown", e => {
-  if (!running || paused) return;
-  canvas.setPointerCapture?.(e.pointerId);
-  const p = canvasPoint(e); pointer.x = p.x; pointer.y = p.y; pointer.active = true; pointer.down = true;
-});
-canvas.addEventListener("pointerup", () => pointer.down = false);
-canvas.addEventListener("pointercancel", () => pointer.down = false);
-
-window.addEventListener("keydown", e => {
-  const key = e.code;
-  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(key)) e.preventDefault();
-  keys.add(key);
-  if (key === "KeyP" || key === "Escape") togglePause();
-  if (key === "Enter" && (!running || gameOver)) resetGame();
-});
-window.addEventListener("keyup", e => keys.delete(e.code));
-window.addEventListener("blur", () => { keys.clear(); pointer.down = false; });
-
-document.querySelectorAll("[data-key]").forEach(button => {
-  const key = button.dataset.key;
-  const down = e => { e.preventDefault(); keys.add(key); };
-  const up = e => { e.preventDefault(); keys.delete(key); };
-  button.addEventListener("pointerdown", down);
-  button.addEventListener("pointerup", up);
-  button.addEventListener("pointerleave", up);
-  button.addEventListener("pointercancel", up);
-});
-$("touchFire").addEventListener("pointerdown", e => { e.preventDefault(); pointer.down = true; });
-["pointerup", "pointerleave", "pointercancel"].forEach(type => $("touchFire").addEventListener(type, () => pointer.down = false));
-
-$("startBtn").addEventListener("click", resetGame);
-$("restartBtn").addEventListener("click", resetGame);
-$("resumeBtn").addEventListener("click", togglePause);
-$("pauseBtn").addEventListener("click", togglePause);
-$("soundBtn").addEventListener("click", () => {
-  soundOn = !soundOn;
-  $("soundBtn").textContent = soundOn ? "🔊 Sonido activado" : "🔇 Sonido apagado";
-  $("soundBtn").setAttribute("aria-pressed", String(soundOn));
-  if (soundOn) playTone(440, .08);
-});
-
-// Dibujo inicial de la arena.
-player = { x: W / 2, y: H / 2, r: 15, angle: 0, invulnerable: 0 };
-bullets = []; enemies = []; particles = [];
-draw();
+let player, traffic, particles, score, distance, speed, nitro, running=false, paused=false, ended=false, last=0, spawn=0, roadOffset=0, sound=false, audio;
+let hits = 0;
+let best = Number(localStorage.getItem('neonRushBest') || 0);
+$('best').textContent = fmt(best);
+function fmt(n){return String(Math.floor(n)).padStart(6,'0')}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function rand(a,b){return Math.random()*(b-a)+a}
+function reset(){player={x:W/2,y:H-115,w:42,h:76,tilt:0,inv:0};traffic=[];particles=[];score=0;distance=0;speed=110;nitro=100;hits=0;spawn=.7;roadOffset=0;running=true;paused=false;ended=false;$('startScreen').classList.add('hidden');$('pauseScreen').classList.add('hidden');$('overScreen').classList.add('hidden');$('pauseBtn').textContent='Ⅱ PAUSAR';last=performance.now();hud();requestAnimationFrame(loop)}
+function hud(){$('score').textContent=fmt(score);$('speed').textContent=Math.round(speed);$('distance').textContent=distance.toFixed(1);$('nitroFill').style.width=nitro+'%'}
+function tone(f=300,d=.07){if(!sound)return;try{audio ||= new (window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.type='sawtooth';g.gain.value=.025;o.connect(g);g.connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.stop(audio.currentTime+d)}catch(e){}}
+function spawnCar(){let lanes=[W*.36,W*.5,W*.64];let lane=Math.floor(Math.random()*3);let colors=['#ff5478','#f5b942','#8b78ff','#49d7d0','#eeeeee'];traffic.push({x:lanes[lane]+rand(-12,12),y:-100,w:40,h:72,v:rand(55,125)+Math.min(distance*.15,70),color:colors[Math.floor(Math.random()*colors.length)],lane})}
+function burst(x,y,color){for(let i=0;i<16;i++){let a=rand(0,Math.PI*2),v=rand(30,190);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.2,.6),color})}}
+function update(dt){let left=keys.has('ArrowLeft')||keys.has('KeyA'),right=keys.has('ArrowRight')||keys.has('KeyD'),gas=keys.has('ArrowUp')||keys.has('KeyW'),brake=keys.has('ArrowDown')||keys.has('KeyS'),boost=keys.has('Space');let target=gas?245:150;if(brake)target=75;if(boost&&nitro>0){target=340;nitro=Math.max(0,nitro-34*dt)}else nitro=Math.min(100,nitro+9*dt);speed+=(target-speed)*Math.min(1,dt*2.5);let steer=(right?1:0)-(left?1:0);player.x+=steer*(250+speed*.45)*dt;player.x=clamp(player.x,W*.25+player.w/2,W*.75-player.w/2);player.tilt+=(steer*.16-player.tilt)*Math.min(1,dt*8);player.inv=Math.max(0,player.inv-dt);distance+=speed*dt/3600;score+=Math.round(speed*dt*.18);roadOffset=(roadOffset+speed*dt*1.45)%90;spawn-=dt;if(spawn<=0){spawnCar();spawn=Math.max(.38,1.05-distance*.012)*rand(.75,1.2)}for(let c of traffic)c.y+=(speed*.68+c.v)*dt;traffic=traffic.filter(c=>c.y<H+120);for(let c of traffic){if(player.inv<=0&&Math.abs(player.x-c.x)<(player.w+c.w)*.39&&Math.abs(player.y-c.y)<(player.h+c.h)*.39){burst(player.x,player.y,'#ff6b78');player.inv=1.15;speed=Math.max(65,speed*.45);nitro=Math.max(0,nitro-20);hits++;tone(95,.2);if(hits>=3){finish();return;}if(player.inv>0&&speed<70){/* breve protección tras choque */}}}for(let p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;p.vx*=.97;p.vy*=.97}particles=particles.filter(p=>p.life>0);if(distance>0&&Math.floor(distance/1.5)>Math.floor((distance-speed*dt/3600)/1.5))score+=100; if(player.inv>0&&speed<75&&distance>0){/* el jugador puede recuperarse */}hud();}
+function roundRect(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function drawCar(x,y,w,h,color,isPlayer=false,tilt=0){ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.shadowColor=color;ctx.shadowBlur=isPlayer?15:7;roundRect(-w/2,-h/2,w,h,9,color);ctx.shadowBlur=0;roundRect(-w*.34,-h*.29,w*.68,h*.25,5,'#172b3b');roundRect(-w*.34,h*.04,w*.68,h*.22,5,'#20384a');ctx.fillStyle='#fff2b3';ctx.fillRect(-w*.39,-h*.43,8,5);ctx.fillRect(w*.2,-h*.43,8,5);ctx.fillStyle='#ff526c';ctx.fillRect(-w*.39,h*.37,8,5);ctx.fillRect(w*.2,h*.37,8,5);ctx.fillStyle='#080d18';ctx.fillRect(-w*.56,-h*.3,5,15);ctx.fillRect(w*.43,-h*.3,5,15);ctx.fillRect(-w*.56,h*.18,5,15);ctx.fillRect(w*.43,h*.18,5,15);ctx.restore()}
+function draw(){ctx.fillStyle='#176b50';ctx.fillRect(0,0,W,H);let roadL=W*.25,roadR=W*.75;ctx.fillStyle='#282e3a';ctx.fillRect(roadL,0,roadR-roadL,H);ctx.fillStyle='#e9e5d5';for(let y=-40+(roadOffset%50);y<H;y+=50){ctx.fillRect(roadL-7,y,7,28);ctx.fillRect(roadR,y,7,28)}ctx.fillStyle='#c8cbd0';ctx.fillRect(roadL+4,0,3,H);ctx.fillRect(roadR-7,0,3,H);ctx.strokeStyle='#d9dde2';ctx.lineWidth=4;ctx.setLineDash([32,28]);ctx.lineDashOffset=-roadOffset;ctx.beginPath();ctx.moveTo(W*.416,0);ctx.lineTo(W*.416,H);ctx.moveTo(W*.583,0);ctx.lineTo(W*.583,H);ctx.stroke();ctx.setLineDash([]);for(let i=0;i<7;i++){let y=(i*110+roadOffset*1.3)%H;ctx.fillStyle='#245d49';ctx.beginPath();ctx.arc(W*.12,y,rand(12,19),0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(W*.88,y+35,17,0,Math.PI*2);ctx.fill()}traffic.forEach(c=>drawCar(c.x,c.y,c.w,c.h,c.color));if(player)drawCar(player.x,player.y,player.w,player.h,'#36e5eb',true,player.tilt);ctx.fillStyle='#ffffff';ctx.font='bold 15px Inter';ctx.fillText('DAÑOS: '+hits+'/3',W*.27,28);for(let p of particles){ctx.globalAlpha=clamp(p.life*2,0,1);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)}ctx.globalAlpha=1;if(paused){ctx.fillStyle='#05091499';ctx.fillRect(0,0,W,H)}}
+function loop(t){if(!running)return;let dt=Math.min((t-last)/1000,.04);last=t;if(!paused){update(dt);draw();requestAnimationFrame(loop)}}
+function finish(){running=false;ended=true;if(score>best){best=score;localStorage.setItem('neonRushBest',best)}$('best').textContent=fmt(best);$('finalScore').textContent=score.toLocaleString('es-MX');$('overScreen').classList.remove('hidden');draw()}
+function pause(){if(!running||ended)return;paused=!paused;$('pauseScreen').classList.toggle('hidden',!paused);$('pauseBtn').textContent=paused?'▶ CONTINUAR':'Ⅱ PAUSAR';if(!paused){last=performance.now();requestAnimationFrame(loop)}else draw()}
+function hitTest(){let c=traffic.find(c=>Math.abs(player.x-c.x)<(player.w+c.w)*.38&&Math.abs(player.y-c.y)<(player.h+c.h)*.38);if(c&&player.inv<=0){player.inv=1.2;burst(player.x,player.y,'#ff6b78');speed=Math.max(60,speed*.4);nitro=Math.max(0,nitro-25);tone(90,.22);c.y=H+200}}
+// Actualiza colisiones por separado para evitar múltiples golpes en el mismo instante.
+const oldUpdate=update;
+update=function(dt){oldUpdate(dt);hitTest();if(player.inv>0&&speed<65&&distance>0){/* recuperación gradual */}if(speed<70&&player.inv<=0)speed=Math.min(95,speed+12*dt);};
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='KeyP'||e.code==='Escape')pause();if(e.code==='Enter'&&(!running||ended))reset()});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
+$('startBtn').onclick=reset;$('restartBtn').onclick=reset;$('resumeBtn').onclick=pause;$('pauseBtn').onclick=pause;
+$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent=sound?'🔊 Sonido':'🔇 Sonido';tone(420,.08)};
+document.querySelectorAll('[data-steer]').forEach(b=>{let k=b.dataset.steer==='left'?'ArrowLeft':'ArrowRight';b.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k)});['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>keys.delete(k)))});
+document.querySelectorAll('[data-pedal]').forEach(b=>{let k=b.dataset.pedal==='gas'?'ArrowUp':'ArrowDown';b.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k)});['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>keys.delete(k)))});
+$('mobileNitro').addEventListener('pointerdown',e=>{e.preventDefault();keys.add('Space')});['pointerup','pointerleave','pointercancel'].forEach(t=>$('mobileNitro').addEventListener(t,()=>keys.delete('Space')));
+player={x:W/2,y:H-115,w:42,h:76,tilt:0,inv:0};traffic=[];particles=[];draw();
