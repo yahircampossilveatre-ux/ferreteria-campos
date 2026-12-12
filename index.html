@@ -1,534 +1,103 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#263b32">
-
-    <title>Casa Campos | Ferretería y Materiales</title>
-
-    <link rel="stylesheet" href="estilos.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>Zona de Combate | Juego de disparos</title>
+  <link rel="stylesheet" href="estilos.css">
 </head>
-
 <body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Zona de Combate">
+      <span class="brand-icon">✦</span>
+      <span>ZONA DE <b>COMBATE</b></span>
+    </a>
+    <div class="top-actions">
+      <span class="status"><i></i> JUGADOR EN LÍNEA</span>
+      <button id="soundBtn" class="small-btn" type="button" aria-pressed="false">🔊 Sonido</button>
+    </div>
+  </header>
 
-    <!-- ENCABEZADO -->
-    <header class="encabezado">
+  <main class="layout">
+    <section class="intro">
+      <p class="eyebrow">ARCADE · SUPERVIVENCIA</p>
+      <h1>Sobrevive a la <span>oleada.</span></h1>
+      <p class="subtitle">Enfréntate a enemigos cada vez más peligrosos. Apunta, dispara y consigue la puntuación más alta.</p>
+    </section>
 
-        <div class="barra-superior">
-            CASA CAMPOS | CALIDAD Y CONFIANZA PARA TUS PROYECTOS
+    <section class="game-shell" aria-label="Videojuego de disparos">
+      <div class="hud">
+        <div class="hud-item"><span>PUNTUACIÓN</span><strong id="score">000000</strong></div>
+        <div class="hud-item"><span>OLEADA</span><strong id="wave">01</strong></div>
+        <div class="hud-item health-item"><span>ENERGÍA</span><div class="health-track"><div id="healthFill"></div></div><strong id="health">100%</strong></div>
+        <div class="hud-item"><span>RÉCORD</span><strong id="best">000000</strong></div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="game" width="960" height="600" aria-label="Área de juego"></canvas>
+
+        <div id="startScreen" class="screen">
+          <div class="screen-card">
+            <p class="eyebrow">MISIÓN 01</p>
+            <h2>¿Estás listo?</h2>
+            <p>Elimina a los enemigos y no dejes que te alcancen.</p>
+            <button id="startBtn" class="primary-btn" type="button">▶ INICIAR PARTIDA</button>
+            <small>WASD / FLECHAS para moverte · MOUSE para apuntar · CLIC o ESPACIO para disparar</small>
+          </div>
         </div>
 
-        <div class="header-contenido">
-
-            <a href="#inicio" class="marca">
-                <div>
-                    <h1>CASA CAMPOS</h1>
-                    <p>Ferretería y Materiales de Construcción</p>
-                </div>
-            </a>
-
-            <nav>
-                <a href="#inicio">Inicio</a>
-                <a href="#catalogo">Productos</a>
-                <a href="#administracion">Inventario</a>
-                <a href="#carrito">
-                    Carrito (<span id="cantidadCarrito">0</span>)
-                </a>
-            </nav>
-
+        <div id="pauseScreen" class="screen hidden">
+          <div class="screen-card">
+            <p class="eyebrow">PARTIDA EN PAUSA</p>
+            <h2>Tómate un respiro.</h2>
+            <button id="resumeBtn" class="primary-btn" type="button">CONTINUAR</button>
+          </div>
         </div>
 
-    </header>
-
-
-    <main>
-
-        <!-- PORTADA -->
-        <section id="inicio" class="portada">
-
-            <div class="portada-contenido">
-
-                <span class="etiqueta">
-                    BIENVENIDO A CASA CAMPOS
-                </span>
-
-                <h2>Todo lo que necesitas para construir</h2>
-
-                <p>
-                    Encuentra herramientas, materiales y productos
-                    de ferretería con la calidad que tus proyectos merecen.
-                </p>
-
-                <a href="#catalogo" class="boton boton-terracota">
-                    Explorar productos
-                </a>
-
-            </div>
-
-        </section>
-
-
-        <!-- CATÁLOGO -->
-        <section id="catalogo" class="seccion">
-
-            <div class="titulo-seccion">
-
-                <span class="etiqueta">CATÁLOGO</span>
-
-                <h2>Nuestros productos</h2>
-
-                <p>
-                    Encuentra herramientas y materiales para tus proyectos.
-                </p>
-
-            </div>
-
-
-            <div class="catalogo-herramientas">
-
-                <input
-                    type="search"
-                    id="buscar"
-                    placeholder="Buscar por nombre de producto..."
-                    aria-label="Buscar productos"
-                >
-
-                <select
-                    id="categoria"
-                    aria-label="Filtrar por categoría"
-                >
-                    <option value="">Todas las categorías</option>
-                </select>
-
-            </div>
-
-
-            <div class="catalogo-informacion">
-
-                <p id="contadorProductos" class="contador">
-                    Cargando productos...
-                </p>
-
-            </div>
-
-
-            <div id="productos" class="productos">
-
-                <p class="mensaje-carga">
-                    Cargando productos...
-                </p>
-
-            </div>
-
-        </section>
-
-
-        <!-- INVENTARIO -->
-        <section id="administracion" class="seccion seccion-admin">
-
-            <div class="titulo-seccion">
-
-                <span class="etiqueta">ADMINISTRACIÓN</span>
-
-                <h2>Control de inventario</h2>
-
-                <p>
-                    Administra los productos registrados en Casa Campos.
-                </p>
-
-            </div>
-
-
-            <!-- RESUMEN DEL INVENTARIO -->
-            <div class="admin-resumen">
-
-                <div class="resumen-card">
-
-                    <div>
-                        <p>Productos registrados</p>
-                        <h3 id="totalInventario">0</h3>
-                    </div>
-
-                </div>
-
-
-                <div class="resumen-card">
-
-                    <div>
-                        <p>Categorías disponibles</p>
-                        <h3 id="totalCategorias">0</h3>
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <div class="admin-panel">
-
-
-                <!-- FORMULARIO DE PRODUCTOS -->
-                <div class="formulario-admin">
-
-                    <h3 id="tituloFormulario">
-                        Registrar producto
-                    </h3>
-
-
-                    <form id="formProducto">
-
-                        <input
-                            type="hidden"
-                            id="productoId"
-                        >
-
-
-                        <label for="nombreProducto">
-                            Nombre del producto
-                        </label>
-
-                        <input
-                            type="text"
-                            id="nombreProducto"
-                            placeholder="Ej. Martillo de acero"
-                            maxlength="150"
-                            required
-                        >
-
-
-                        <label for="precioProducto">
-                            Precio en pesos mexicanos
-                        </label>
-
-                        <input
-                            type="number"
-                            id="precioProducto"
-                            placeholder="0.00"
-                            min="0"
-                            step="0.01"
-                            required
-                        >
-
-
-                        <label for="categoriaProducto">
-                            Categoría
-                        </label>
-
-                        <select id="categoriaProducto" required>
-
-                            <option value="">
-                                Selecciona una categoría
-                            </option>
-
-                        </select>
-
-
-                        <div class="formulario-botones">
-
-                            <button
-                                type="submit"
-                                class="boton boton-verde"
-                                id="btnGuardar"
-                            >
-                                Guardar producto
-                            </button>
-
-
-                            <button
-                                type="button"
-                                class="boton boton-secundario"
-                                id="btnCancelar"
-                                onclick="cancelarEdicion()"
-                                style="display:none;"
-                            >
-                                Cancelar
-                            </button>
-
-                        </div>
-
-                    </form>
-
-
-                    <p id="mensajeAdmin" class="mensaje-admin"></p>
-
-                </div>
-
-
-                <!-- TABLA DE INVENTARIO -->
-                <div class="tabla-panel">
-
-                    <h3>Inventario registrado</h3>
-
-
-                    <div class="acciones-reporte">
-
-                        <button
-                            type="button"
-                            class="boton boton-secundario"
-                            id="btnGraficas"
-                        >
-                            Ver gráficas
-                        </button>
-
-
-                        <button
-                            type="button"
-                            class="boton boton-secundario"
-                            id="btnImprimir"
-                        >
-                            Imprimir inventario
-                        </button>
-
-                    </div>
-
-
-                    <!-- GRÁFICAS -->
-                    <div
-                        id="panelGraficas"
-                        class="panel-graficas"
-                        hidden
-                    >
-
-                        <h3>Productos por categoría</h3>
-
-                        <canvas id="graficaCategorias"></canvas>
-
-                    </div>
-
-
-                    <!-- TABLA -->
-                    <div class="tabla-scroll">
-
-                        <table>
-
-                            <thead>
-
-                                <tr>
-                                    <th>Producto</th>
-                                    <th>Categoría</th>
-                                    <th>Precio</th>
-                                    <th>Acciones</th>
-                                </tr>
-
-                            </thead>
-
-
-                            <tbody id="tablaInventario">
-
-                                <tr>
-                                    <td colspan="4">
-                                        Cargando inventario...
-                                    </td>
-                                </tr>
-
-                            </tbody>
-
-                        </table>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- CARRITO -->
-        <section id="carrito" class="seccion carrito-seccion">
-
-            <div class="titulo-seccion">
-
-                <span class="etiqueta">TU COMPRA</span>
-
-                <h2>Carrito de compras</h2>
-
-                <p>
-                    Administra tus productos y revisa el total de tu compra.
-                </p>
-
-            </div>
-
-
-            <div class="carrito-panel">
-
-
-                <!-- ENCABEZADO DEL CARRITO -->
-                <div class="carrito-encabezado">
-
-                    <h3>Mis productos</h3>
-
-                    <span id="cantidadCarritoDetalle">
-                        0 productos
-                    </span>
-
-                </div>
-
-
-                <!-- PRODUCTOS AGREGADOS -->
-                <div id="listaCarrito">
-
-                    <p class="carrito-vacio">
-                        Tu carrito está vacío.
-                        Agrega productos desde nuestro catálogo.
-                    </p>
-
-                </div>
-
-
-                <!-- ACCIONES DEL CARRITO -->
-                <div class="carrito-acciones">
-
-                    <button
-                        type="button"
-                        class="boton boton-secundario"
-                        onclick="vaciarCarrito()"
-                    >
-                        Vaciar carrito
-                    </button>
-
-
-                    <a
-                        href="#catalogo"
-                        class="boton boton-verde"
-                    >
-                        Seguir comprando
-                    </a>
-
-                </div>
-
-
-                <!-- RESUMEN DE COMPRA -->
-                <div class="resumen-compra">
-
-                    <h3>Resumen de compra</h3>
-
-
-                    <div class="resumen-linea">
-
-                        <span>Subtotal</span>
-
-                        <strong>
-                            $<span id="subtotal">0.00</span> MXN
-                        </strong>
-
-                    </div>
-
-
-                    <div class="resumen-linea">
-
-                        <span>Envío</span>
-
-                        <strong>Por confirmar</strong>
-
-                    </div>
-
-
-                    <div class="total-carrito">
-
-                        <span>Total</span>
-
-                        <strong>
-                            $<span id="total">0.00</span> MXN
-                        </strong>
-
-                    </div>
-
-
-                <!-- DATOS DEL CLIENTE -->
-                <div class="datos-cliente">
-
-                    <h3>Datos del cliente</h3>
-
-
-                    <form id="formPedido">
-
-
-                        <label for="nombre">
-                            Nombre completo
-                        </label>
-
-                        <input
-                            type="text"
-                            id="nombre"
-                            placeholder="Escribe tu nombre completo"
-                            maxlength="100"
-                            required
-                        >
-
-
-                        <label for="direccion">
-                            Dirección de entrega
-                        </label>
-
-                        <input
-                            type="text"
-                            id="direccion"
-                            placeholder="Calle, número, colonia y ciudad"
-                            maxlength="200"
-                            required
-                        >
-
-
-                        <label for="telefono">
-                            Número telefónico
-                        </label>
-
-                        <input
-                            type="tel"
-                            id="telefono"
-                            placeholder="10 dígitos"
-                            pattern="[0-9]{10}"
-                            maxlength="10"
-                            required
-                        >
-
-
-                        <button
-                            type="submit"
-                            class="boton boton-terracota"
-                        >
-                            Confirmar pedido
-                        </button>
-
-                    </form>
-
-                </div>
-
-            </div>
-
-        </section>
-
-    </main>
-
-
-    <!-- PIE DE PÁGINA -->
-    <footer class="footer">
-
-        <div class="footer-logo">
-            CASA CAMPOS
+        <div id="gameOverScreen" class="screen hidden">
+          <div class="screen-card">
+            <p class="eyebrow">MISIÓN TERMINADA</p>
+            <h2>Fin del juego</h2>
+            <p>Tu puntuación: <strong id="finalScore">0</strong></p>
+            <button id="restartBtn" class="primary-btn" type="button">↻ VOLVER A JUGAR</button>
+          </div>
         </div>
+      </div>
 
-        <p>
-            Ferretería y Materiales de Construcción.
-        </p>
+      <div class="game-footer">
+        <span><i class="legend player"></i> TÚ</span>
+        <span><i class="legend enemy"></i> ENEMIGOS</span>
+        <span class="footer-tip">P = PAUSAR</span>
+        <button id="pauseBtn" class="pause-btn" type="button">Ⅱ PAUSAR</button>
+      </div>
+    </section>
 
-        <p>
-            Calidad, confianza y soluciones para tus proyectos.
-        </p>
+    <section class="below-grid">
+      <article class="info-card">
+        <span class="info-icon">⌨</span>
+        <div><h3>Controles</h3><p>Muévete con WASD o las flechas. Apunta con el mouse y dispara con clic o barra espaciadora.</p></div>
+      </article>
+      <article class="info-card">
+        <span class="info-icon">◎</span>
+        <div><h3>Sobrevive</h3><p>Evita el contacto con los enemigos. Cada oleada aumenta la dificultad y tu puntuación.</p></div>
+      </article>
+      <article class="info-card">
+        <span class="info-icon">★</span>
+        <div><h3>Consigue el récord</h3><p>Tu mejor puntuación se guarda automáticamente en este dispositivo.</p></div>
+      </article>
+    </section>
 
-    </footer>
+    <section class="touch-controls" aria-label="Controles táctiles">
+      <div class="dpad">
+        <button data-key="ArrowUp" aria-label="Arriba">▲</button>
+        <div><button data-key="ArrowLeft" aria-label="Izquierda">◀</button><button data-key="ArrowDown" aria-label="Abajo">▼</button><button data-key="ArrowRight" aria-label="Derecha">▶</button></div>
+      </div>
+      <button id="touchFire" class="fire-btn" type="button">DISPARAR</button>
+    </section>
+  </main>
 
-
-    <!-- LIBRERÍAS -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-    <!-- SCRIPT PRINCIPAL -->
-    <script type="module" src="./script.js"></script>
-
+  <footer class="site-footer">ZONA DE COMBATE <span>·</span> JUEGO ARCADE DE SUPERVIVENCIA</footer>
+  <script type="module" src="script.js"></script>
 </body>
 </html>

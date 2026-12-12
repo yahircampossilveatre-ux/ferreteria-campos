@@ -1,1157 +1,285 @@
+// ZONA DE COMBATE - juego arcade independiente (no requiere Supabase).
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const $ = (id) => document.getElementById(id);
 
-import { supabaseClient } from "./conexion.js";
+const W = canvas.width, H = canvas.height;
+const keys = new Set();
+const pointer = { x: W / 2 + 100, y: H / 2, down: false, active: false };
+let player, bullets, enemies, particles, score, wave, health, spawnTimer;
+let running = false, paused = false, gameOver = false;
+let lastTime = 0, fireCooldown = 0, soundOn = false, audioContext = null;
+let best = Number(localStorage.getItem("zonaCombateBest") || 0);
 
-// =====================================
-// VARIABLES
-// =====================================
+$("best").textContent = formatScore(best);
 
-let productos = [];
-let categoriasLista = [];
-let carrito = [];
-let editando = null;
-let grafica = null;
-let ultimoPedido = null;
+function formatScore(value) { return String(value).padStart(6, "0"); }
+function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+function random(min, max) { return Math.random() * (max - min) + min; }
 
-const $ = id => document.getElementById(id);
-
-const buscar = $("buscar");
-const categoria = $("categoria");
-const categoriaProducto = $("categoriaProducto");
-
-const productosContenedor = $("productos");
-const tablaInventario = $("tablaInventario");
-const formProducto = $("formProducto");
-const formPedido = $("formPedido");
-
-const nombreProducto = $("nombreProducto");
-const precioProducto = $("precioProducto");
-const productoId = $("productoId");
-const mensajeAdmin = $("mensajeAdmin");
-
-const panelGraficas = $("panelGraficas");
-const btnGraficas = $("btnGraficas");
-const btnImprimir = $("btnImprimir");
-
-// =====================================
-// FUNCIONES GENERALES
-// =====================================
-
-function escapar(valor = "") {
-    return String(valor).replace(/[&<>"']/g, caracter => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[caracter]);
+function resetGame() {
+  player = { x: W / 2, y: H / 2, r: 15, speed: 245, angle: 0, invulnerable: 0 };
+  bullets = []; enemies = []; particles = [];
+  score = 0; wave = 1; health = 100; spawnTimer = 0.6; fireCooldown = 0;
+  updateHud();
+  gameOver = false; paused = false; running = true;
+  $("startScreen").classList.add("hidden");
+  $("pauseScreen").classList.add("hidden");
+  $("gameOverScreen").classList.add("hidden");
+  $("pauseBtn").textContent = "Ⅱ PAUSAR";
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
 }
 
-function formatoPrecio(valor) {
-    return Number(valor || 0).toLocaleString("es-MX", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-    });
+function updateHud() {
+  $("score").textContent = formatScore(score);
+  $("wave").textContent = String(wave).padStart(2, "0");
+  $("health").textContent = `${Math.max(0, Math.ceil(health))}%`;
+  $("healthFill").style.width = `${clamp(health, 0, 100)}%`;
+  $("healthFill").style.background = health < 30 ? "#ff684f" : "#72e6a2";
 }
 
-function mostrarMensaje(elemento, mensaje, error = false) {
-    if (!elemento) return;
-
-    elemento.textContent = mensaje;
-    elemento.style.color = error ? "#b42318" : "#287a43";
+function spawnEnemy() {
+  const side = Math.floor(Math.random() * 4);
+  let x = side === 0 ? -25 : side === 1 ? W + 25 : random(0, W);
+  let y = side === 2 ? -25 : side === 3 ? H + 25 : random(0, H);
+  const tough = wave >= 3 && Math.random() < Math.min(.12 + wave * .025, .42);
+  enemies.push({
+    x, y, r: tough ? 19 : random(12, 16),
+    speed: (tough ? 54 : 72) + wave * (tough ? 5 : 7),
+    hp: tough ? 3 : 1, maxHp: tough ? 3 : 1,
+    damage: tough ? 18 : 12, color: tough ? "#ffb14f" : "#ff704f"
+  });
 }
 
-function obtenerNombreCategoria(producto) {
-    const encontrada = categoriasLista.find(
-        cat => String(cat.id) === String(producto.categoria_id)
-    );
-
-    return encontrada?.nombre || "Ferretería";
+function shoot() {
+  if (fireCooldown > 0 || !running || paused || gameOver) return;
+  let targetAngle = player.angle;
+  if (!pointer.active && enemies.length) {
+    const nearest = enemies.reduce((a, b) =>
+      Math.hypot(a.x - player.x, a.y - player.y) < Math.hypot(b.x - player.x, b.y - player.y) ? a : b);
+    targetAngle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+  }
+  const speed = 610;
+  bullets.push({
+    x: player.x + Math.cos(targetAngle) * 20,
+    y: player.y + Math.sin(targetAngle) * 20,
+    vx: Math.cos(targetAngle) * speed,
+    vy: Math.sin(targetAngle) * speed, life: 1.15
+  });
+  fireCooldown = .17;
+  playTone(520, .045, "square", .025);
 }
 
-// =====================================
-// CARGAR CATEGORÍAS
-// =====================================
-
-async function cargarCategorias() {
-    const { data, error } = await supabaseClient
-        .from("categorias")
-        .select("id, nombre")
-        .order("nombre");
-
-    if (error) {
-        console.error("Error al cargar categorías:", error);
-        throw error;
-    }
-
-    categoriasLista = data || [];
-
-    if (categoria) {
-        categoria.innerHTML = `
-            <option value="">Todas las categorías</option>
-            ${categoriasLista.map(cat => `
-                <option value="${escapar(cat.id)}">
-                    ${escapar(cat.nombre)}
-                </option>
-            `).join("")}
-        `;
-    }
-
-    if (categoriaProducto) {
-        categoriaProducto.innerHTML = `
-            <option value="">Selecciona una categoría</option>
-            ${categoriasLista.map(cat => `
-                <option value="${escapar(cat.id)}">
-                    ${escapar(cat.nombre)}
-                </option>
-            `).join("")}
-        `;
-    }
-
-    if ($("totalCategorias")) {
-        $("totalCategorias").textContent = categoriasLista.length;
-    }
+function playTone(freq, duration, type = "sine", volume = .035) {
+  if (!soundOn) return;
+  try {
+    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(volume, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + duration);
+    osc.connect(gain); gain.connect(audioContext.destination);
+    osc.start(); osc.stop(audioContext.currentTime + duration);
+  } catch (_) {}
 }
 
-// =====================================
-// CARGAR PRODUCTOS
-// =====================================
+function burst(x, y, color, count = 9) {
+  for (let i = 0; i < count; i++) {
+    const a = random(0, Math.PI * 2), s = random(35, 180);
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: random(.2, .48), max: .48, color });
+  }
+}
 
-async function cargarProductos() {
-    if (!productosContenedor) return;
+function update(dt) {
+  if (!running || paused || gameOver) return;
+  const dx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
+  const dy = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
+  const length = Math.hypot(dx, dy) || 1;
+  player.x = clamp(player.x + dx / length * player.speed * dt, player.r, W - player.r);
+  player.y = clamp(player.y + dy / length * player.speed * dt, player.r, H - player.r);
 
-    productosContenedor.innerHTML =
-        '<p class="mensaje-carga">Cargando productos...</p>';
+  if (pointer.active) player.angle = Math.atan2(pointer.y - player.y, pointer.x - player.x);
+  else if (enemies.length) {
+    const nearest = enemies.reduce((a, b) =>
+      Math.hypot(a.x - player.x, a.y - player.y) < Math.hypot(b.x - player.x, b.y - player.y) ? a : b);
+    player.angle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+  }
 
-    const { data, error } = await supabaseClient
-        .from("productos")
-        .select("*")
-        .order("nombre");
+  fireCooldown = Math.max(0, fireCooldown - dt);
+  if (keys.has("Space") || pointer.down) shoot();
 
-    if (error) {
-        console.error("Error al cargar productos:", error);
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    spawnEnemy();
+    spawnTimer = Math.max(.32, 1.25 - wave * .065) * random(.75, 1.2);
+  }
 
-        productosContenedor.innerHTML = `
-            <div class="sin-productos">
-                <h3>Error al cargar productos</h3>
-                <p>${escapar(error.message)}</p>
-            </div>
-        `;
+  for (const b of bullets) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; }
+  bullets = bullets.filter(b => b.life > 0 && b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H + 20);
 
-        throw error;
+  for (const e of enemies) {
+    const a = Math.atan2(player.y - e.y, player.x - e.x);
+    e.x += Math.cos(a) * e.speed * dt;
+    e.y += Math.sin(a) * e.speed * dt;
+    if (Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r) {
+      if (player.invulnerable <= 0) {
+        health -= e.damage;
+        player.invulnerable = .65;
+        burst(player.x, player.y, "#38d9e6", 13);
+        playTone(115, .12, "sawtooth", .06);
+        e.hp = 0;
+        if (health <= 0) endGame();
+      }
     }
+  }
+  player.invulnerable = Math.max(0, player.invulnerable - dt);
 
-    productos = (data || []).map(producto => ({
-        ...producto,
-        categorias: {
-            nombre: obtenerNombreCategoria(producto)
+  for (const b of bullets) {
+    for (const e of enemies) {
+      if (e.hp > 0 && Math.hypot(b.x - e.x, b.y - e.y) < e.r + 5) {
+        e.hp--; b.life = 0;
+        burst(b.x, b.y, "#ffd27a", 3);
+        if (e.hp <= 0) {
+          score += e.maxHp === 3 ? 35 : 10;
+          burst(e.x, e.y, e.color, 13);
+          playTone(180, .07, "triangle", .035);
         }
-    }));
-
-    console.log("Productos cargados:", productos);
-
-    if ($("totalInventario")) {
-        $("totalInventario").textContent = productos.length;
+        break;
+      }
     }
+  }
+  enemies = enemies.filter(e => e.hp > 0);
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; p.vx *= .97; p.vy *= .97; }
+  particles = particles.filter(p => p.life > 0);
 
-    mostrarProductos();
-    mostrarInventario();
+  const nextWave = 1 + Math.floor(score / 180);
+  if (nextWave > wave) { wave = nextWave; health = Math.min(100, health + 8); }
+  updateHud();
 }
 
-// =====================================
-// MOSTRAR PRODUCTOS
-// =====================================
-
-function mostrarProductos() {
-    if (!productosContenedor) return;
-
-    const texto = buscar
-        ? buscar.value.trim().toLowerCase()
-        : "";
-
-    const categoriaId = categoria
-        ? categoria.value
-        : "";
-
-    const filtrados = productos.filter(producto => {
-        const nombre = String(producto.nombre || "").toLowerCase();
-
-        const coincideNombre = nombre.includes(texto);
-
-        const coincideCategoria =
-            !categoriaId ||
-            String(producto.categoria_id) === String(categoriaId);
-
-        return coincideNombre && coincideCategoria;
-    });
-
-    if ($("contadorProductos")) {
-        $("contadorProductos").textContent =
-            `${filtrados.length} producto(s) disponibles`;
-    }
-
-    if (!filtrados.length) {
-        productosContenedor.innerHTML = `
-            <div class="sin-productos">
-                <h3>No encontramos productos</h3>
-                <p>Intenta cambiar tu búsqueda o categoría.</p>
-            </div>
-        `;
-        return;
-    }
-
-    productosContenedor.innerHTML = filtrados.map(producto => `
-        <article class="producto-card">
-
-            <div class="producto-imagen">
-                <span>🧰</span>
-            </div>
-
-            <div class="producto-info">
-
-                <span class="producto-categoria">
-                    ${escapar(obtenerNombreCategoria(producto))}
-                </span>
-
-                <h3>${escapar(producto.nombre)}</h3>
-
-                <strong class="producto-precio">
-                    $${formatoPrecio(producto.precio)} MXN
-                </strong>
-
-                <button
-                    type="button"
-                    class="boton boton-terracota"
-                    data-agregar="${escapar(producto.id)}">
-                    Agregar al carrito
-                </button>
-
-            </div>
-
-        </article>
-    `).join("");
-
-    productosContenedor
-        .querySelectorAll("[data-agregar]")
-        .forEach(boton => {
-            boton.addEventListener("click", () => {
-                agregarCarrito(boton.dataset.agregar);
-            });
-        });
+function drawBackground() {
+  ctx.fillStyle = "#0a1422"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(91,125,158,.12)"; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.strokeStyle = "rgba(56,217,230,.16)"; ctx.strokeRect(12, 12, W - 24, H - 24);
 }
 
-// =====================================
-// MOSTRAR INVENTARIO
-// =====================================
-
-function mostrarInventario() {
-    if (!tablaInventario) return;
-
-    if (!productos.length) {
-        tablaInventario.innerHTML = `
-            <tr>
-                <td colspan="4">No hay productos registrados.</td>
-            </tr>
-        `;
-        return;
+function draw() {
+  drawBackground();
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.max);
+    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const b of bullets) {
+    ctx.fillStyle = "#ffe08a"; ctx.shadowColor = "#ffb84d"; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  for (const e of enemies) {
+    ctx.fillStyle = e.color; ctx.shadowColor = e.color; ctx.shadowBlur = 13;
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = "#341c20";
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.r * .48, 0, Math.PI * 2); ctx.fill();
+    if (e.maxHp > 1) {
+      ctx.fillStyle = "#243348"; ctx.fillRect(e.x - 17, e.y - e.r - 9, 34, 4);
+      ctx.fillStyle = "#ffd27a"; ctx.fillRect(e.x - 17, e.y - e.r - 9, 34 * e.hp / e.maxHp, 4);
     }
-
-    tablaInventario.innerHTML = productos.map(producto => `
-        <tr>
-
-            <td>${escapar(producto.nombre)}</td>
-
-            <td>
-                ${escapar(obtenerNombreCategoria(producto))}
-            </td>
-
-            <td>
-                $${formatoPrecio(producto.precio)} MXN
-            </td>
-
-            <td>
-
-                <button
-                    type="button"
-                    class="boton-tabla"
-                    data-editar="${escapar(producto.id)}">
-                    Editar
-                </button>
-
-                <button
-                    type="button"
-                    class="boton-tabla eliminar"
-                    data-eliminar="${escapar(producto.id)}">
-                    Eliminar
-                </button>
-
-            </td>
-
-        </tr>
-    `).join("");
-
-    tablaInventario
-        .querySelectorAll("[data-editar]")
-        .forEach(boton => {
-            boton.addEventListener("click", () => {
-                editarProducto(boton.dataset.editar);
-            });
-        });
-
-    tablaInventario
-        .querySelectorAll("[data-eliminar]")
-        .forEach(boton => {
-            boton.addEventListener("click", () => {
-                eliminarProducto(boton.dataset.eliminar);
-            });
-        });
+  }
+  if (player) {
+    ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
+    ctx.globalAlpha = player.invulnerable > 0 && Math.floor(performance.now() / 75) % 2 ? .35 : 1;
+    ctx.fillStyle = "#d9fbff"; ctx.shadowColor = "#38d9e6"; ctx.shadowBlur = 18;
+    ctx.fillRect(0, -5, 25, 10);
+    ctx.fillStyle = "#38d9e6"; ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#0b2633"; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  }
+  if (paused) {
+    ctx.fillStyle = "rgba(3,8,16,.45)"; ctx.fillRect(0, 0, W, H);
+  }
 }
 
-// =====================================
-// GUARDAR PRODUCTO
-// =====================================
-
-if (formProducto) {
-    formProducto.addEventListener("submit", async evento => {
-        evento.preventDefault();
-
-        const nombre = nombreProducto.value.trim();
-        const precio = Number(precioProducto.value);
-        const categoriaId = categoriaProducto.value;
-
-        if (
-            !nombre ||
-            !categoriaId ||
-            precioProducto.value.trim() === "" ||
-            !Number.isFinite(precio) ||
-            precio < 0
-        ) {
-            mostrarMensaje(
-                mensajeAdmin,
-                "Completa correctamente todos los campos.",
-                true
-            );
-            return;
-        }
-
-        const registro = {
-            nombre: nombre,
-            precio: precio,
-            categoria_id: categoriaId
-        };
-
-        const boton = $("btnGuardar");
-        const estabaEditando = editando !== null;
-
-        if (boton) {
-            boton.disabled = true;
-            boton.textContent = estabaEditando
-                ? "Actualizando..."
-                : "Guardando...";
-        }
-
-        try {
-            let resultado;
-
-            if (estabaEditando) {
-                resultado = await supabaseClient
-                    .from("productos")
-                    .update(registro)
-                    .eq("id", editando);
-            } else {
-                resultado = await supabaseClient
-                    .from("productos")
-                    .insert([registro]);
-            }
-
-            if (resultado.error) {
-                throw resultado.error;
-            }
-
-            cancelarEdicion();
-
-            mostrarMensaje(
-                mensajeAdmin,
-                estabaEditando
-                    ? "Producto actualizado correctamente."
-                    : "Producto guardado correctamente."
-            );
-
-            await cargarProductos();
-
-        } catch (error) {
-            console.error("Error al guardar producto:", error);
-
-            mostrarMensaje(
-                mensajeAdmin,
-                "No se pudo guardar: " +
-                (error.message || "Error desconocido."),
-                true
-            );
-
-        } finally {
-            if (boton) {
-                boton.disabled = false;
-                boton.textContent = "Guardar producto";
-            }
-        }
-    });
+function loop(timestamp) {
+  if (!running) return;
+  const dt = Math.min((timestamp - lastTime) / 1000, .035);
+  lastTime = timestamp;
+  update(dt); draw();
+  if (running && !paused) requestAnimationFrame(loop);
 }
 
-// =====================================
-// EDITAR PRODUCTO
-// =====================================
-
-function editarProducto(id) {
-    const producto = productos.find(
-        p => String(p.id) === String(id)
-    );
-
-    if (!producto) return;
-
-    editando = producto.id;
-
-    if (productoId) productoId.value = producto.id;
-
-    nombreProducto.value = producto.nombre;
-    precioProducto.value = producto.precio;
-
-    if (categoriaProducto) {
-        categoriaProducto.value = producto.categoria_id || "";
-    }
-
-    if ($("tituloFormulario")) {
-        $("tituloFormulario").textContent = "Modificar producto";
-    }
-
-    if ($("btnGuardar")) {
-        $("btnGuardar").textContent = "Actualizar producto";
-    }
-
-    if ($("btnCancelar")) {
-        $("btnCancelar").style.display = "inline-block";
-    }
-
-    if ($("administracion")) {
-        $("administracion").scrollIntoView();
-    }
+function endGame() {
+  health = 0; running = false; gameOver = true;
+  if (score > best) { best = score; localStorage.setItem("zonaCombateBest", String(best)); }
+  $("best").textContent = formatScore(best);
+  $("finalScore").textContent = score;
+  $("gameOverScreen").classList.remove("hidden");
+  $("pauseBtn").textContent = "Ⅱ PAUSAR";
+  draw();
 }
 
-function cancelarEdicion() {
-    editando = null;
-
-    if (productoId) productoId.value = "";
-
-    if (formProducto) formProducto.reset();
-
-    if ($("tituloFormulario")) {
-        $("tituloFormulario").textContent = "Registrar producto";
-    }
-
-    if ($("btnGuardar")) {
-        $("btnGuardar").textContent = "Guardar producto";
-    }
-
-    if ($("btnCancelar")) {
-        $("btnCancelar").style.display = "none";
-    }
+function togglePause() {
+  if (!running || gameOver) return;
+  paused = !paused;
+  $("pauseScreen").classList.toggle("hidden", !paused);
+  $("pauseBtn").textContent = paused ? "▶ CONTINUAR" : "Ⅱ PAUSAR";
+  if (!paused) { lastTime = performance.now(); requestAnimationFrame(loop); }
+  else draw();
 }
 
-window.cancelarEdicion = cancelarEdicion;
-
-// =====================================
-// ELIMINAR PRODUCTO
-// =====================================
-
-async function eliminarProducto(id) {
-    if (!confirm("¿Deseas eliminar este producto?")) return;
-
-    const { error } = await supabaseClient
-        .from("productos")
-        .delete()
-        .eq("id", id);
-
-    if (error) {
-        console.error("Error al eliminar:", error);
-        alert("No se pudo eliminar: " + error.message);
-        return;
-    }
-
-    carrito = carrito.filter(
-        item => String(item.id) !== String(id)
-    );
-
-    mostrarCarrito();
-    await cargarProductos();
-
-    alert("Producto eliminado correctamente.");
+function canvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
 }
 
-// =====================================
-// CARRITO: AGREGAR PRODUCTO
-// =====================================
-
-function agregarCarrito(id) {
-    const producto = productos.find(
-        p => String(p.id) === String(id)
-    );
-
-    if (!producto) return;
-
-    const existente = carrito.find(
-        item => String(item.id) === String(id)
-    );
-
-    if (existente) {
-        existente.cantidad++;
-    } else {
-        carrito.push({
-            id: producto.id,
-            nombre: producto.nombre,
-            precio: Number(producto.precio),
-            cantidad: 1
-        });
-    }
-
-    mostrarCarrito();
-}
-
-// =====================================
-// CAMBIAR CANTIDAD
-// =====================================
-
-function cambiarCantidad(id, cambio) {
-    const item = carrito.find(
-        producto => String(producto.id) === String(id)
-    );
-
-    if (!item) return;
-
-    item.cantidad += cambio;
-
-    if (item.cantidad <= 0) {
-        carrito = carrito.filter(
-            producto => String(producto.id) !== String(id)
-        );
-    }
-
-    mostrarCarrito();
-}
-
-// =====================================
-// QUITAR PRODUCTO
-// =====================================
-
-function quitarProducto(id) {
-    carrito = carrito.filter(
-        item => String(item.id) !== String(id)
-    );
-
-    mostrarCarrito();
-}
-
-// =====================================
-// MOSTRAR CARRITO
-// =====================================
-
-function mostrarCarrito() {
-    const lista = $("listaCarrito");
-
-    if (!lista) return;
-
-    const cantidadTotal = carrito.reduce(
-        (suma, item) => suma + item.cantidad,
-        0
-    );
-
-    const subtotal = carrito.reduce(
-        (suma, item) => suma + item.precio * item.cantidad,
-        0
-    );
-
-    if ($("cantidadCarrito")) {
-        $("cantidadCarrito").textContent = cantidadTotal;
-    }
-
-    if ($("cantidadCarritoDetalle")) {
-        $("cantidadCarritoDetalle").textContent =
-            `${cantidadTotal} producto(s)`;
-    }
-
-    if ($("subtotal")) {
-        $("subtotal").textContent = formatoPrecio(subtotal);
-    }
-
-    if ($("total")) {
-        $("total").textContent = formatoPrecio(subtotal);
-    }
-
-    if (!carrito.length) {
-        lista.innerHTML = `
-            <div class="carrito-vacio">
-                <h3>Tu carrito está vacío</h3>
-                <p>Agrega productos desde nuestro catálogo.</p>
-                <a href="#catalogo" class="boton boton-verde">
-                    Ver productos
-                </a>
-            </div>
-        `;
-        return;
-    }
-
-    lista.innerHTML = carrito.map(item => `
-        <div class="item-carrito">
-
-            <div class="item-carrito-info">
-                <h4>${escapar(item.nombre)}</h4>
-                <p>$${formatoPrecio(item.precio)} MXN por unidad</p>
-            </div>
-
-            <div class="cantidad-controles">
-
-                <button
-                    type="button"
-                    data-restar="${escapar(item.id)}">
-                    −
-                </button>
-
-                <span>${item.cantidad}</span>
-
-                <button
-                    type="button"
-                    data-sumar="${escapar(item.id)}">
-                    +
-                </button>
-
-            </div>
-
-            <strong>
-                $${formatoPrecio(item.precio * item.cantidad)} MXN
-            </strong>
-
-            <button
-                type="button"
-                class="boton-tabla eliminar"
-                data-quitar="${escapar(item.id)}">
-                Eliminar
-            </button>
-
-        </div>
-    `).join("");
-
-    lista.querySelectorAll("[data-sumar]").forEach(boton => {
-        boton.addEventListener("click", () => {
-            cambiarCantidad(boton.dataset.sumar, 1);
-        });
-    });
-
-    lista.querySelectorAll("[data-restar]").forEach(boton => {
-        boton.addEventListener("click", () => {
-            cambiarCantidad(boton.dataset.restar, -1);
-        });
-    });
-
-    lista.querySelectorAll("[data-quitar]").forEach(boton => {
-        boton.addEventListener("click", () => {
-            quitarProducto(boton.dataset.quitar);
-        });
-    });
-}
-
-// =====================================
-// VACIAR CARRITO
-// =====================================
-
-function vaciarCarrito() {
-    if (!carrito.length) return;
-
-    if (!confirm("¿Deseas vaciar todo el carrito?")) return;
-
-    carrito = [];
-    mostrarCarrito();
-}
-
-window.vaciarCarrito = vaciarCarrito;
-
-// =====================================
-// GENERAR TICKET DE COMPRA
-// =====================================
-
-function imprimirTicket(ventana = null) {
-    if (!ultimoPedido) {
-        alert("Primero debes registrar una compra.");
-        return;
-    }
-
-    const pedido = ultimoPedido;
-
-    const ticket = ventana || window.open(
-        "",
-        "_blank",
-        "width=800,height=700"
-    );
-
-    if (!ticket) {
-        alert(
-            "El navegador bloqueó la ventana del ticket. " +
-            "Permite las ventanas emergentes e intenta nuevamente."
-        );
-        return;
-    }
-
-    const filas = pedido.productos.map(item => `
-        <tr>
-            <td>${escapar(item.nombre)}</td>
-            <td>${item.cantidad}</td>
-            <td>$${formatoPrecio(item.precio)}</td>
-            <td>$${formatoPrecio(item.importe)}</td>
-        </tr>
-    `).join("");
-
-    ticket.document.open();
-
-    ticket.document.write(`
-        <!DOCTYPE html>
-        <html lang="es">
-
-        <head>
-            <meta charset="UTF-8">
-
-            <meta name="viewport"
-                content="width=device-width, initial-scale=1.0">
-
-            <title>Ticket CASA CAMPOS</title>
-
-            <style>
-                * {
-                    box-sizing: border-box;
-                }
-
-                body {
-                    font-family: Arial, sans-serif;
-                    color: #222;
-                    max-width: 750px;
-                    margin: 30px auto;
-                    padding: 25px;
-                }
-
-                header {
-                    text-align: center;
-                    border-bottom: 2px solid #315d42;
-                    padding-bottom: 15px;
-                }
-
-                h1 {
-                    color: #315d42;
-                    margin-bottom: 5px;
-                    font-size: 30px;
-                }
-
-                h2 {
-                    margin-top: 25px;
-                    color: #315d42;
-                }
-
-                .datos {
-                    margin-top: 20px;
-                    line-height: 2;
-                }
-
-                table {
-                    width: 100%;
-                    border-collapse: collapse;
-                    margin-top: 20px;
-                }
-
-                th, td {
-                    border-bottom: 1px solid #ddd;
-                    padding: 12px 8px;
-                    text-align: left;
-                }
-
-                th {
-                    background: #315d42;
-                    color: white;
-                }
-
-                .total {
-                    text-align: right;
-                    font-size: 22px;
-                    font-weight: bold;
-                    margin-top: 25px;
-                    color: #315d42;
-                }
-
-                footer {
-                    text-align: center;
-                    margin-top: 40px;
-                    border-top: 1px solid #ddd;
-                    padding-top: 20px;
-                }
-
-                .botones {
-                    display: flex;
-                    justify-content: center;
-                    gap: 10px;
-                    margin: 20px 0;
-                }
-
-                .botones button {
-                    padding: 10px 20px;
-                    border: none;
-                    border-radius: 5px;
-                    cursor: pointer;
-                }
-
-                @media print {
-                    body {
-                        margin: 0;
-                        padding: 15px;
-                    }
-
-                    .botones {
-                        display: none;
-                    }
-                }
-            </style>
-        </head>
-
-        <body>
-
-            <header>
-                <h1>CASA CAMPOS</h1>
-                <p>Ferretería y Materiales</p>
-                <h2>COMPROBANTE DE COMPRA</h2>
-            </header>
-
-            <section class="datos">
-
-                <strong>Folio:</strong>
-                ${escapar(pedido.folio)}
-                <br>
-
-                <strong>Fecha:</strong>
-                ${escapar(pedido.fecha)}
-                <br>
-
-                <strong>Cliente:</strong>
-                ${escapar(pedido.nombre)}
-                <br>
-
-                <strong>Dirección:</strong>
-                ${escapar(pedido.direccion)}
-                <br>
-
-                <strong>Teléfono:</strong>
-                ${escapar(pedido.telefono)}
-
-            </section>
-
-            <h2>Productos comprados</h2>
-
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>Producto</th>
-                        <th>Cantidad</th>
-                        <th>Precio</th>
-                        <th>Importe</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    ${filas}
-                </tbody>
-
-            </table>
-
-            <div class="total">
-                TOTAL: $${formatoPrecio(pedido.total)} MXN
-            </div>
-
-            <footer>
-                <h3>¡Gracias por tu compra!</h3>
-                <p>CASA CAMPOS - Ferretería y Materiales</p>
-            </footer>
-
-            <div class="botones">
-                <button onclick="window.print()">
-                    Imprimir ticket
-                </button>
-
-                <button onclick="window.close()">
-                    Cerrar
-                </button>
-            </div>
-
-        </body>
-        </html>
-    `);
-
-    ticket.document.close();
-}
-
-window.imprimirTicket = imprimirTicket;
-
-// =====================================
-// REGISTRAR PEDIDO
-// =====================================
-
-if (formPedido) {
-    formPedido.addEventListener("submit", async evento => {
-        evento.preventDefault();
-
-        if (!carrito.length) {
-            alert("Agrega productos antes de confirmar tu pedido.");
-            return;
-        }
-
-        const nombreInput = $("nombre");
-        const direccionInput = $("direccion");
-        const telefonoInput = $("telefono");
-
-        if (!nombreInput || !direccionInput || !telefonoInput) {
-            alert("No se encontraron los campos del comprador en el HTML.");
-            return;
-        }
-
-        const nombre = nombreInput.value.trim();
-        const direccion = direccionInput.value.trim();
-        const telefono = telefonoInput.value.trim();
-
-        if (
-            !nombre ||
-            !direccion ||
-            !/^[0-9]{10}$/.test(telefono)
-        ) {
-            alert(
-                "Completa correctamente los datos del comprador. " +
-                "El teléfono debe contener 10 dígitos."
-            );
-            return;
-        }
-
-        const productosComprados = carrito.map(item => ({
-            id: item.id,
-            nombre: item.nombre,
-            precio: Number(item.precio),
-            cantidad: Number(item.cantidad),
-            importe: Number(item.precio) * Number(item.cantidad)
-        }));
-
-        const total = productosComprados.reduce(
-            (suma, item) => suma + item.importe,
-            0
-        );
-
-        // Se envían ambas propiedades para mantener
-        // compatibilidad con la lectura del JSON en SQL.
-        const items = productosComprados.map(item => ({
-            id: item.id,
-            producto_id: item.id,
-            cantidad: item.cantidad
-        }));
-
-        const boton = formPedido.querySelector('[type="submit"]');
-
-        const ventanaTicket = window.open(
-            "",
-            "_blank",
-            "width=800,height=700"
-        );
-
-        if (boton) {
-            boton.disabled = true;
-            boton.textContent = "Registrando pedido...";
-        }
-
-        try {
-            const { data, error } = await supabaseClient.rpc(
-                "crear_pedido",
-                {
-                    p_nombre: nombre,
-                    p_direccion: direccion,
-                    p_telefono: telefono,
-                    p_items: items
-                }
-            );
-
-            if (error) throw error;
-
-            // La función SQL puede devolver un objeto
-            // o un resultado envuelto en un arreglo.
-            const respuesta = Array.isArray(data)
-                ? data[0]
-                : data;
-
-            ultimoPedido = {
-                folio:
-                    respuesta?.pedidoId ||
-                    respuesta?.pedido_id ||
-                    respuesta?.id ||
-                    Date.now(),
-
-                nombre,
-                direccion,
-                telefono,
-                productos: productosComprados,
-                total,
-                fecha: new Date().toLocaleString("es-MX")
-            };
-
-            alert("¡Pedido registrado correctamente!");
-
-            carrito = [];
-            mostrarCarrito();
-            formPedido.reset();
-
-            imprimirTicket(ventanaTicket);
-
-        } catch (error) {
-            console.error("Error al registrar pedido:", error);
-
-            if (ventanaTicket && !ventanaTicket.closed) {
-                ventanaTicket.close();
-            }
-
-            alert(
-                "No se pudo registrar el pedido: " +
-                (error.message || "Error de conexión.")
-            );
-
-        } finally {
-            if (boton) {
-                boton.disabled = false;
-                boton.textContent = "Confirmar pedido";
-            }
-        }
-    });
-}
-
-// =====================================
-// GRÁFICAS
-// =====================================
-
-function mostrarGrafica() {
-    if (!panelGraficas || !window.Chart) {
-        alert("No se pudo cargar la librería de gráficas.");
-        return;
-    }
-
-    panelGraficas.hidden = false;
-
-    const canvas = $("graficaCategorias");
-
-    if (!canvas) return;
-
-    const conteos = categoriasLista.map(cat => ({
-        nombre: cat.nombre,
-
-        cantidad: productos.filter(
-            p => String(p.categoria_id) === String(cat.id)
-        ).length
-    }));
-
-    if (grafica) {
-        grafica.destroy();
-    }
-
-    grafica = new Chart(canvas, {
-        type: "bar",
-
-        data: {
-            labels: conteos.map(item => item.nombre),
-
-            datasets: [{
-                label: "Productos registrados",
-                data: conteos.map(item => item.cantidad)
-            }]
-        },
-
-        options: {
-            responsive: true,
-            animation: false,
-
-            scales: {
-                y: {
-                    beginAtZero: true,
-
-                    ticks: {
-                        precision: 0
-                    }
-                }
-            }
-        }
-    });
-}
-
-if (btnGraficas) {
-    btnGraficas.addEventListener("click", () => {
-        if (panelGraficas.hidden) {
-            mostrarGrafica();
-            btnGraficas.textContent = "Ocultar gráficas";
-        } else {
-            panelGraficas.hidden = true;
-            btnGraficas.textContent = "Ver gráficas";
-        }
-    });
-}
-
-// =====================================
-// IMPRIMIR INVENTARIO
-// =====================================
-
-if (btnImprimir) {
-    btnImprimir.addEventListener("click", () => {
-        window.print();
-    });
-}
-
-// =====================================
-// BUSCADOR Y FILTROS
-// =====================================
-
-if (buscar) {
-    buscar.addEventListener("input", mostrarProductos);
-}
-
-if (categoria) {
-    categoria.addEventListener("change", mostrarProductos);
-}
-
-// =====================================
-// INICIAR SISTEMA
-// =====================================
-
-async function iniciar() {
-    try {
-        await cargarCategorias();
-        await cargarProductos();
-
-        mostrarCarrito();
-
-        console.log(
-            "CASA CAMPOS: sistema iniciado correctamente."
-        );
-
-    } catch (error) {
-        console.error("Error al iniciar el sistema:", error);
-
-        if (productosContenedor) {
-            productosContenedor.innerHTML = `
-                <div class="sin-productos">
-                    <h3>No se pudieron cargar los datos</h3>
-
-                    <p>
-                        ${escapar(
-                            error.message ||
-                            "Error de conexión con Supabase."
-                        )}
-                    </p>
-                </div>
-            `;
-        }
-    }
-}
-
-iniciar();
+canvas.addEventListener("pointermove", e => {
+  const p = canvasPoint(e); pointer.x = p.x; pointer.y = p.y; pointer.active = true;
+});
+canvas.addEventListener("pointerdown", e => {
+  if (!running || paused) return;
+  canvas.setPointerCapture?.(e.pointerId);
+  const p = canvasPoint(e); pointer.x = p.x; pointer.y = p.y; pointer.active = true; pointer.down = true;
+});
+canvas.addEventListener("pointerup", () => pointer.down = false);
+canvas.addEventListener("pointercancel", () => pointer.down = false);
+
+window.addEventListener("keydown", e => {
+  const key = e.code;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(key)) e.preventDefault();
+  keys.add(key);
+  if (key === "KeyP" || key === "Escape") togglePause();
+  if (key === "Enter" && (!running || gameOver)) resetGame();
+});
+window.addEventListener("keyup", e => keys.delete(e.code));
+window.addEventListener("blur", () => { keys.clear(); pointer.down = false; });
+
+document.querySelectorAll("[data-key]").forEach(button => {
+  const key = button.dataset.key;
+  const down = e => { e.preventDefault(); keys.add(key); };
+  const up = e => { e.preventDefault(); keys.delete(key); };
+  button.addEventListener("pointerdown", down);
+  button.addEventListener("pointerup", up);
+  button.addEventListener("pointerleave", up);
+  button.addEventListener("pointercancel", up);
+});
+$("touchFire").addEventListener("pointerdown", e => { e.preventDefault(); pointer.down = true; });
+["pointerup", "pointerleave", "pointercancel"].forEach(type => $("touchFire").addEventListener(type, () => pointer.down = false));
+
+$("startBtn").addEventListener("click", resetGame);
+$("restartBtn").addEventListener("click", resetGame);
+$("resumeBtn").addEventListener("click", togglePause);
+$("pauseBtn").addEventListener("click", togglePause);
+$("soundBtn").addEventListener("click", () => {
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "🔊 Sonido activado" : "🔇 Sonido apagado";
+  $("soundBtn").setAttribute("aria-pressed", String(soundOn));
+  if (soundOn) playTone(440, .08);
+});
+
+// Dibujo inicial de la arena.
+player = { x: W / 2, y: H / 2, r: 15, angle: 0, invulnerable: 0 };
+bullets = []; enemies = []; particles = [];
+draw();
